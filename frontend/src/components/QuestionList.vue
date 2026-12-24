@@ -1225,6 +1225,13 @@ defineExpose({ selectedIds, clearSelection })
   color: var(--primary-text);
 }
 
+/* 還沒收藏的題目，滑到那一列或用鍵盤移到時才顯示書籤；觸控裝置沒有 hover，一直顯示 */
+@media (hover: hover) {
+  .practice-mode .search-question-item:not(:hover, :has(:focus-visible)) :deep(.bookmark-button:not(.on)) {
+    opacity: 0;
+  }
+}
+
 .practice-mode .search-question-actions :deep(.btn-icon i) {
   margin: 0;
 }

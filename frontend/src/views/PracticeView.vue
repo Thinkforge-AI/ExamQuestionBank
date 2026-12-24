@@ -45,7 +45,7 @@
                             </button>
                         </template>
                         <template #item-actions="{ item }">
-                            <button class="btn btn-icon" :class="{ on: item.is_bookmarked }"
+                            <button class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
                                 :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                 :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                 @click="toggleBookmark(item)">
@@ -158,7 +158,7 @@
                                 <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
                             <button class="btn btn-icon" title="標記為已複習" aria-label="標記為已複習" @click="markReviewed(item.id)"><i class="bi bi-check2"></i></button>
-                            <button class="btn btn-icon" :class="{ on: item.is_bookmarked }"
+                            <button class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
                                 :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                 :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                 @click="toggleBookmark(item)">
@@ -200,7 +200,7 @@
                                 @click="toggleFlashcard(item)">
                                 <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
-                            <button class="btn btn-icon" :class="{ on: item.is_bookmarked }"
+                            <button class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
                                 :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                 :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                 @click="toggleBookmark(item)">
