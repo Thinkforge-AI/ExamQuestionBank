@@ -20,6 +20,9 @@ const tabs = [
   { name: '題庫管理', path: '/admin', key: 'admin', adminOnly: true, icon: 'bi-gear' }
 ]
 
+// /admin 會轉到 /admin/exams，router-link 認不出來，要自己標
+const isAdminTab = (tab) => tab.key === 'admin' && route.path.startsWith('/admin')
+
 // We don't need an `activeTab` ref – router-link provides active-class handling
 const showLoginModal = ref(false)
 const showMobileMenu = ref(false) // State for mobile drawer
@@ -184,7 +187,7 @@ onUnmounted(() => {
         <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
         <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet" aria-label="主要導航">
           <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
-            exact-active-class="active">
+            exact-active-class="active" :class="{ active: isAdminTab(tab) }">
             {{ tab.name }}
           </router-link>
         </nav>
@@ -257,7 +260,7 @@ onUnmounted(() => {
           <!-- Navigation Links -->
           <nav v-if="visibleTabs.length" class="drawer-nav">
              <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
-              class="drawer-nav-item" @click="showMobileMenu = false">
+              class="drawer-nav-item" :class="{ active: isAdminTab(tab) }" @click="showMobileMenu = false">
               <i :class="['bi', tab.icon]"></i>
               {{ tab.name }}
             </router-link>
