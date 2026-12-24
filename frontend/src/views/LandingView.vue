@@ -100,46 +100,6 @@
       </div>
     </section>
 
-    <!-- Extension Showcase -->
-    <section class="extension-section">
-      <div class="container">
-        <div class="extension-content">
-          <div class="extension-text">
-            <div class="extension-badge">
-              <i class="bi bi-google"></i>
-              Chrome 擴充功能
-            </div>
-            <h2 class="section-title text-left">看網頁時順手查法條</h2>
-            <p class="section-description">
-              在瀏覽網頁時識別內文引用的法條，不用另外開分頁查。
-            </p>
-            <ul class="extension-features">
-              <li><i class="bi bi-check2"></i> 自動識別網頁中的法條引用</li>
-              <li><i class="bi bi-check2"></i> 即時彈窗預覽法律資訊</li>
-              <li><i class="bi bi-check2"></i> 使用和題庫網站相同的帳號登入</li>
-            </ul>
-          </div>
-          <div class="extension-demo">
-            <!-- Floating notification card -->
-            <div class="floating-notification animate-float">
-              <div class="notification-icon">
-                <i class="bi bi-bell-fill"></i>
-              </div>
-              <div class="notification-content">
-                <span class="notification-title">法條已識別</span>
-                <span class="notification-desc">民法第 184 條</span>
-              </div>
-            </div>
-            
-            <div class="demo-placeholder">
-              <p>擴充功能示範</p>
-              <p class="demo-note"><img src="../assets/demo.png" alt="ext-demo" class="demo-image"></p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- Footer Section -->
     <footer class="site-footer">
       <div class="container">
@@ -492,149 +452,6 @@ onMounted(async () => {
   font-size: 14px;
 }
 
-/* Extension Section */
-.extension-section {
-  padding: 70px 0;
-  background: var(--bg-page);
-}
-
-.extension-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 38px;
-  align-items: center;
-}
-
-.extension-text {
-  max-width: 600px;
-}
-
-.section-description {
-  font-size: 16px;
-  color: var(--text-secondary);
-  line-height: 1.8;
-  margin-bottom: 20px;
-}
-
-.extension-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--primary-soft); /* equivalent to blue-50 */
-  color: var(--primary);
-  padding: 6px 14px;
-  border-radius: 50px;
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: 20px;
-}
-
-.text-left {
-  text-align: left;
-}
-
-.extension-features {
-  list-style: none;
-  padding: 0;
-  margin: 22px 0 28px;
-}
-
-.extension-features li {
-  padding: 8px 0;
-  font-size: 15px;
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.extension-features li i {
-  color: var(--success); /* emerald-500/success color */
-  font-size: 16px;
-  background: var(--success-soft); /* emerald-50 */
-  width: 20px; /* circle container */
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  padding: 2px;
-}
-
-.extension-demo {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 32px;
-  box-shadow: var(--shadow);
-  min-height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  position: relative;
-}
-
-/* Floating notification card */
-.floating-notification {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  box-shadow: var(--shadow-elegant);
-  z-index: 10;
-}
-
-.notification-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--primary-soft);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-}
-
-.notification-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.notification-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.notification-desc {
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.demo-placeholder {
-  text-align: center;
-  color: var(--text-secondary);
-}
-
-.demo-note {
-  font-size: 13px;
-  margin-top: 6px;
-  color: var(--text-secondary);
-}
-
-.demo-image {
-  width: min(100%, 600px);
-  height: auto;
-}
-
 /* Responsive */
 @media (max-width: 900px) {
   .hero-title {
@@ -645,10 +462,6 @@ onMounted(async () => {
     font-size: 19px;
   }
 
-  .extension-content {
-    grid-template-columns: 1fr;
-  }
-
   .features-grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -657,29 +470,6 @@ onMounted(async () => {
 @media (max-width: 1024px) {
   .features-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .extension-content {
-    grid-template-columns: 1fr;
-    text-align: center;
-  }
-
-  .extension-text {
-    margin: 0 auto;
-    text-align: center; /* Center text on tablet/mobile */
-  }
-
-  .text-left {
-    text-align: center; /* Override text-left utility */
-  }
-
-  .extension-features {
-    display: inline-block;
-    text-align: left;
-  }
-
-  .extension-demo {
-    order: -1; /* Demo on top */
   }
 }
 
