@@ -1,41 +1,13 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="zh-Hant-TW">
 <head>
   <meta charset="utf-8">
-  <title>Redirecting...</title>
+  <title>國考題庫</title>
   <script>
-    // When a 404 occurs, redirect to index.html with the path encoded
-    (function () {
-      var l = window.location;
-      var pathname = l.pathname;
-
-      if (l.hostname.endsWith("github.io")) {
-        // The base path for this GitHub Pages site
-        var basePath = '/ExamQuestionBank/';
-      } else {
-        var basePath = '/';
-      }
-
-      // Extract the route after the base path
-      var route = pathname;
-      if (pathname.startsWith(basePath)) {
-        route = pathname.substring(basePath.length - 1); // Keep leading /
-      }
-
-      // Redirect to the base path with the route as a query param
-      l.replace(
-        l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
-        basePath + '?p=' + encodeURIComponent(route) +
-        (l.search ? '&q=' + encodeURIComponent(l.search) : '') +
-        l.hash
-      );
-    })();
+    // 把路徑交給 index.html 還原，單頁應用的網址才能直接開啟
+    location.replace('/?p=' + encodeURIComponent(location.pathname) +
+      (location.search ? '&q=' + encodeURIComponent(location.search) : '') + location.hash)
   </script>
 </head>
-
-<body>
-  Redirecting...
-</body>
-
+<body></body>
 </html>

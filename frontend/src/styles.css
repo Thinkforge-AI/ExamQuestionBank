@@ -1,0 +1,96 @@
+/* 顏色以考場的東西為準：白試卷、2B 鉛筆、印在答案卡上的藍線。
+   綠與紅只用來表示對錯，不拿來裝飾。 */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eef0f3, #14161a);
+  --paper: light-dark(#ffffff, #1d2026);
+  --sunken: light-dark(#f5f6f8, #17191e);
+  --ink: light-dark(#23272f, #e8eaee);
+  --muted: light-dark(#5b6472, #a0a8b5);
+  --line: light-dark(#d9dde3, #343943);
+  --line-strong: light-dark(#8d96a5, #6b7482);
+  --pencil: light-dark(#23272f, #e8eaee);
+  --on-pencil: light-dark(#ffffff, #14161a);
+  --print: light-dark(#2b57a7, #8fb4f5);
+  --print-soft: light-dark(#e8eefa, #212c42);
+  --right: light-dark(#17703f, #6fcf97);
+  --right-soft: light-dark(#e3f4ea, #17301f);
+  --wrong: light-dark(#b3261e, #f59a92);
+  --wrong-soft: light-dark(#fcebe9, #3a1d1b);
+  --radius: 8px;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.65 var(--font); }
+h1, h2, h3, p, ol, ul, dl, dd, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+h1 { font-size: 1.5rem; line-height: 1.35; font-weight: 700; }
+h2 { font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
+a { color: var(--print); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--print); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+.num { font-variant-numeric: tabular-nums; }
+.right-text { color: var(--right); }
+.wrong-text { color: var(--wrong); }
+
+.page { max-width: 60rem; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+.page-head { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+
+/* 按鈕 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: 2.75rem; padding: 0 1.1rem; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: var(--sunken); border-color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--pencil); border-color: var(--pencil); color: var(--on-pencil); }
+.btn.primary:hover:not(:disabled) { opacity: .88; background: var(--pencil); }
+.btn.danger { color: var(--wrong); border-color: var(--wrong); }
+.btn.quiet { border-color: transparent; background: none; padding: 0 .75rem; }
+.btn.quiet:hover:not(:disabled) { background: var(--sunken); }
+.btn[aria-pressed="true"] { background: var(--print-soft); border-color: var(--print); color: var(--print); }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+
+/* 篩選與分頁籤：同一個樣子 */
+.chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.chip {
+  flex: none; min-height: 2.5rem; padding: 0 .95rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--paper); color: var(--muted); font: inherit; font-size: .9375rem; cursor: pointer;
+}
+.chip:hover { color: var(--ink); border-color: var(--line-strong); }
+.chip[aria-pressed="true"] { background: var(--pencil); border-color: var(--pencil); color: var(--on-pencil); font-weight: 600; }
+
+/* 表單 */
+.field { display: grid; gap: .3rem; }
+.field > span { font-size: .875rem; font-weight: 600; }
+.input {
+  width: 100%; min-height: 2.75rem; padding: .55rem .75rem; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink); font: inherit;
+}
+textarea.input { resize: vertical; field-sizing: content; min-height: 4.5rem; }
+.input::placeholder { color: var(--muted); }
+
+/* 紙：一張一張的內容 */
+.sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.notice { padding: .8rem 1rem; border-radius: var(--radius); background: var(--print-soft); }
+.notice.bad { background: var(--wrong-soft); color: var(--wrong); }
+.empty { padding: 3rem 1.25rem; text-align: center; display: grid; gap: 1rem; justify-items: center; }
+
+dialog {
+  width: min(44rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.5rem; overflow: auto;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+}
+dialog.narrow { width: min(26rem, calc(100vw - 2rem)); }
+dialog::backdrop { background: rgb(10 12 16 / .55); }
+dialog > form, dialog > .stack { display: grid; gap: 1.1rem; }
+.stack { display: grid; gap: 1rem; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .chip { transition: background-color .12s, border-color .12s, color .12s; }
+}
