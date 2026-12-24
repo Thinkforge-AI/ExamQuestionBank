@@ -192,7 +192,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 150px 24px 80px;
+  padding: 104px 24px 80px;
   text-align: center;
   position: relative;
   overflow: hidden;
@@ -234,7 +234,7 @@ onMounted(async () => {
   /* 中間和上方淡掉，標題和 header 的字才看得清楚 */
   mask-image:
     radial-gradient(ellipse 420px 330px at center, rgba(0, 0, 0, 0.15) 45%, #000 100%),
-    linear-gradient(transparent 90px, #000 210px);
+    linear-gradient(transparent 64px, #000 170px);
   mask-composite: intersect;
 }
 
@@ -602,7 +602,7 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .hero-section {
-    padding: 130px 16px 70px;
+    padding: 96px 16px 70px;
   }
 
   .hero-title {

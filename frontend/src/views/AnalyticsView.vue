@@ -638,7 +638,7 @@ onMounted(loadData)
 
 <style scoped>
 .analytics-view {
-  min-height: calc(100vh - 140px);
+  min-height: calc(100vh - var(--header-height));
   background: var(--bg-soft, var(--bg-page));
   padding: 24px 0;
 }

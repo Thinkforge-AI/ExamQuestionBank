@@ -177,7 +177,7 @@ onMounted(() => {
 
 <style scoped>
 .profile-view {
-  min-height: calc(100vh - 140px);
+  min-height: calc(100vh - var(--header-height));
   background: var(--bg-page);
   padding: 2rem 1rem;
 }

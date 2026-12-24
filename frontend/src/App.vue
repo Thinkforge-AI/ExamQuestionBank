@@ -107,6 +107,17 @@ const handleLoginSuccess = async () => {
   }
 }
 
+// 右上角的帳號選單：點外面或按 Esc 就收起來
+const userMenu = ref(null)
+const closeUserMenu = () => {
+  if (userMenu.value) userMenu.value.open = false
+}
+const closeUserMenuOutside = (e) => {
+  if (!userMenu.value?.contains(e.target)) closeUserMenu()
+}
+onMounted(() => document.addEventListener('click', closeUserMenuOutside))
+onUnmounted(() => document.removeEventListener('click', closeUserMenuOutside))
+
 // 全域監聽需要登入的事件
 const showLogin = () => {
   // show login modal (closable)
@@ -166,48 +177,48 @@ onUnmounted(() => {
 
 <template>
   <div class="app-container" :class="{ 'on-landing': route.name === 'Landing' }">
-    <div class="site-top">
-      <!-- Header -->
-      <header>
-        <div class="header-content">
-          <div class="header-left">
-            <div class="header-text">
-              <h1><router-link to="/" class="home-link">ExamPrep</router-link></h1>
-              <p>歷屆試題練習、計時考和錯題複習</p>
-            </div>
-          </div>
+    <header>
+      <div class="header-content">
+        <h1><router-link to="/" class="home-link">ExamPrep</router-link></h1>
 
-          <!-- Desktop Actions -->
-          <div class="user-section hidden-tablet">
-            <ThemeToggle />
-            <div v-if="isAuthenticated" class="user-info">
-              <router-link to="/profile" class="username-link">{{ currentUser?.username }}</router-link>
-              <span v-if="currentUser?.isAdmin" class="admin-badge">管理員</span>
-              <button class="btn btn-logout" @click="handleLogout">
-                登出
-              </button>
-            </div>
-            <button v-else class="btn btn-login" @click="handleLogin">登入</button>
-          </div>
-
-          <!-- Hamburger Button (Tablet/Mobile) -->
-          <button class="hamburger-btn hidden-desktop" @click="showMobileMenu = true">
-            <i class="bi bi-list"></i>
-          </button>
-        </div>
-      </header>
-
-      <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
-      <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet">
-        <div class="nav-container">
+        <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
+        <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet" aria-label="主要導航">
           <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
             exact-active-class="active">
-            <i :class="['bi', tab.icon, 'me-1']"></i>
             {{ tab.name }}
           </router-link>
+        </nav>
+
+        <!-- Desktop Actions -->
+        <div class="user-section hidden-tablet">
+          <ThemeToggle />
+          <details v-if="isAuthenticated" ref="userMenu" class="user-menu" @keydown.esc="closeUserMenu">
+            <summary :aria-label="`${currentUser?.username} 的帳號選單`" :title="currentUser?.username">
+              {{ [...(currentUser?.username || '')][0]?.toUpperCase() }}
+            </summary>
+            <div class="user-menu-panel">
+              <div class="user-menu-who">
+                <strong>{{ currentUser?.username }}</strong>
+                <span v-if="currentUser?.isAdmin" class="admin-badge">管理員</span>
+                <small>{{ currentUser?.email }}</small>
+              </div>
+              <router-link to="/profile" class="user-menu-item" @click="closeUserMenu">
+                <i class="bi bi-person" aria-hidden="true"></i> 個人資料
+              </router-link>
+              <button type="button" class="user-menu-item" @click="closeUserMenu(); handleLogout()">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i> 登出
+              </button>
+            </div>
+          </details>
+          <button v-else class="btn btn-login" @click="handleLogin">登入</button>
         </div>
-      </nav>
-    </div>
+
+        <!-- Hamburger Button (Tablet/Mobile) -->
+        <button class="hamburger-btn hidden-desktop" aria-label="開啟選單" @click="showMobileMenu = true">
+          <i class="bi bi-list"></i>
+        </button>
+      </div>
+    </header>
 
     <!-- Main Content -->
     <main class="main-content">
@@ -280,6 +291,7 @@ onUnmounted(() => {
 /* Dark Mode */
 
 .app-container {
+  --header-height: 64px;
   min-height: 100vh;
   background: var(--bg-page);
   color: var(--text-primary);
@@ -294,68 +306,113 @@ onUnmounted(() => {
 
 /* Header */
 header {
-  background-color: var(--nav-surface); /* Explicit background-color */
+  position: sticky;
+  top: 0;
+  z-index: 120; /* Stay above content but below modals */
+  height: var(--header-height);
   background: var(--nav-surface);
-  padding: 18px 0;
   border-bottom: 1px solid var(--nav-border);
-  box-shadow: var(--nav-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  opacity: 1; /* Explicit opacity */
-  position: relative;
-  z-index: 50;
 }
 
 .header-content {
   max-width: 1200px;
+  height: 100%;
   margin: 0 auto;
   padding: 0 24px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 12px;
+  display: flex;
   align-items: center;
-}
-
-.header-text {
-  flex: 1;
+  gap: 24px;
 }
 
 header h1 {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 4px;
-  letter-spacing: -0.01em;
-}
-
-header p {
-  font-size: 14px;
-  color: var(--text-secondary);
   margin: 0;
-  line-height: 1.6;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 /* User Section */
 .user-section {
   display: flex;
   align-items: center;
+  margin-left: auto;
   gap: 10px;
 }
 
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  background: var(--surface-muted);
-  border-radius: 999px;
-  border: 1px solid var(--border);
+.user-menu {
+  position: relative;
 }
 
-.username {
-  font-size: 14px;
-  font-weight: 500;
+.user-menu summary {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 16px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.user-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-menu summary:hover {
+  background: var(--primary-hover);
+}
+
+.user-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 200;
+  min-width: 220px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.user-menu-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 12px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.user-menu-who small {
+  flex-basis: 100%;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.user-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.user-menu-item:hover {
+  background: var(--surface-muted);
 }
 
 .username-link {
@@ -419,21 +476,7 @@ header p {
 
 /* Navigation */
 nav.desktop-nav {
-  display: block; /* Ensure block-level for background */
-  width: 100%;
-  background-color: var(--nav-surface) !important; /* Force solid background */
-  background: var(--nav-surface) !important; /* Fallback */
-  border-top: 1px solid var(--nav-border) !important; /* Top frame line */
-  border-bottom: 1px solid var(--nav-border) !important; /* Bottom frame line */
-  padding: 0;
-  position: sticky;
-  top: 0;
-  z-index: 120; /* Stay above content but below modals */
-  opacity: 1 !important; /* Explicit opacity */
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: none !important; /* Prevent shadows from hiding borders */
-  background-clip: padding-box;
+  height: 100%;
 }
 
 /* Helper Classes for Responsive Visibility */
@@ -457,6 +500,7 @@ nav.desktop-nav {
 
 /* Hamburger Button */
 .hamburger-btn {
+  margin-left: auto;
   background: transparent;
   border: none;
   font-size: 24px;
@@ -474,26 +518,8 @@ nav.desktop-nav {
 }
 
 
-:global(.nav-container) {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 16px;
-  overflow-x: auto; /* Allow horizontal scroll if needed */
-  scrollbar-width: none; /* Hide scrollbar for Firefox */
-  background: transparent !important; /* Prevent beige color from Bootstrap */
-  background-color: transparent !important;
-}
-
-.nav-container::-webkit-scrollbar {
-  display: none; /* Hide scrollbar for Chrome/Safari */
-}
-
 nav a {
-  padding: 14px 18px;
+  padding: 0 12px;
   text-decoration: none;
   color: var(--text-secondary);
   font-size: 15px;
@@ -507,8 +533,7 @@ nav a {
   align-items: center;
 }
 
-nav a:hover,
-.nav-dropdown-trigger:hover {
+nav a:hover {
   color: var(--primary);
   background: transparent;
 }
@@ -519,33 +544,21 @@ nav a.active {
   background: transparent;
 }
 
-/* 首頁：header 和導航欄透明，疊在滿版的第一屏上面。
-   其他頁不能讓外層產生方塊，導航欄才能一直黏在頂端 */
-.site-top {
-  display: contents;
-}
-
+/* 首頁：header 透明，疊在滿版的第一屏上面 */
 .on-landing {
   position: relative;
 }
 
-.on-landing .site-top {
-  display: block;
+.on-landing header {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 50;
-}
-
-.on-landing header,
-.on-landing nav.desktop-nav {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
+  background: transparent;
+  border-color: transparent;
 }
 
 /* Main */
 main.main-content {
-  min-height: calc(100vh - 140px);
+  min-height: calc(100vh - var(--header-height));
   background: var(--bg-page);
   /* No padding bottom needed anymore as we removed bottom nav */
 }
@@ -705,43 +718,7 @@ main.main-content {
 /* Responsive Overrides */
 @media (max-width: 768px) {
   .header-content {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    align-items: stretch;
-    padding: 12px 16px;
-  }
-  
-  .header-text {
-    text-align: center;
-  }
-
-  header h1 {
-    font-size: 20px;
-  }
-
-  header p {
-    display: none; /* Hide subtitle on mobile */
-  }
-  
-  .user-section {
-    justify-content: space-between;
-    width: 100%;
-  }
-  
-  .user-info {
-    flex: 1;
-    justify-content: flex-end;
-  }
-  
-  .btn-logout.icon-only-mobile {
-    padding: 8px;
-    width: 36px;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
+    padding: 0 16px;
   }
 }
 

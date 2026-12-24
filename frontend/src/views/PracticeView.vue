@@ -1878,7 +1878,7 @@ onUnmounted(() => {
 .split-view-container {
     display: flex;
     width: 100%;
-    height: calc(100vh - 140px);
+    height: calc(100vh - var(--header-height));
     overflow: hidden;
     background: var(--bg-soft);
 }
@@ -2957,7 +2957,7 @@ onUnmounted(() => {
     .split-view-container {
         flex-direction: column; /* Stack vertically on mobile */
         height: auto;
-        min-height: calc(100vh - 140px);
+        min-height: calc(100vh - var(--header-height));
         position: relative;
         overflow-y: auto; /* Allow scrolling */
     }

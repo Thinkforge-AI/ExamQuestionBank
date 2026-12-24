@@ -231,7 +231,7 @@ onMounted(() => {
   display: flex;
   max-width: 1200px;
   margin: 0 auto;
-  height: calc(100vh - 150px);
+  height: calc(100vh - var(--header-height));
   background: var(--bg-soft, var(--bg-page));
   color: var(--text-primary);
   overflow: hidden;

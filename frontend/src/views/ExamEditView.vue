@@ -719,7 +719,7 @@ const getRowClass = (item) => {
     border-bottom: 1px solid var(--border);
     display: flex;
     position: sticky;
-    top: 50px;
+    top: var(--header-height);
     z-index: 100;
     align-items: center;
     justify-content: space-between;
@@ -985,7 +985,7 @@ const getRowClass = (item) => {
 /* Tab Bar */
 .tab-bar {
     position: sticky;
-    top: 100px;
+    top: calc(var(--header-height) + 50px);
     z-index: 100;
     background: var(--surface);
     border: 1px solid var(--border);
