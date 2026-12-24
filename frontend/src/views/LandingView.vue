@@ -5,6 +5,17 @@
       <!-- Blur circles for visual effect -->
       <div class="hero-blur-circle hero-blur-1"></div>
       <div class="hero-blur-circle hero-blur-2"></div>
+
+      <!-- 題庫裡的題目，從四周往標題後面聚攏 -->
+      <div class="hero-bubbles" aria-hidden="true">
+        <span
+          v-for="(bubble, i) in bubbles"
+          :key="bubble.id"
+          class="bubble"
+          :class="`depth-${i % 3}`"
+          :style="bubble.style"
+        >{{ bubble.text }}</span>
+      </div>
       
       <div class="hero-content">
         <div class="hero-badge">
@@ -125,12 +136,40 @@ const handleStartFree = () => {
   }
 }
 
-// 題數直接問資料庫；問不到就不顯示
+// 題數和泡泡裡的題目都直接問資料庫；問不到就不顯示
+const BUBBLES = 18
+const SECONDS = 28 // 一顆泡泡從邊緣走到中央的時間
+
 const questionCount = ref(0)
+const bubbles = ref([])
+
+const toBubble = (question, i) => {
+  // 每顆轉黃金角，前後出發的泡泡才會來自不同方向
+  const angle = i * Math.PI * (3 - Math.sqrt(5))
+  return {
+    id: question.id,
+    text: question.content.length > 20 ? `${question.content.slice(0, 20)}…` : question.content,
+    style: {
+      '--x': Math.cos(angle).toFixed(3),
+      '--y': Math.sin(angle).toFixed(3),
+      animationDuration: `${SECONDS}s`,
+      // 負的延遲讓畫面一開始就有泡泡在路上
+      animationDelay: `${(-i / BUBBLES) * SECONDS}s`
+    }
+  }
+}
+
+const getQuestions = async (page, size) => {
+  const { data } = await supabase.rpc('get_questions', { p_page: page, p_page_size: size })
+  return data
+}
+
 onMounted(async () => {
   try {
-    const { data } = await supabase.rpc('get_questions', { p_page: 1, p_page_size: 1 })
-    questionCount.value = data?.count || 0
+    questionCount.value = (await getQuestions(1, 1))?.count || 0
+    const pages = Math.max(1, Math.floor(questionCount.value / BUBBLES))
+    const data = await getQuestions(1 + Math.floor(Math.random() * pages), BUBBLES)
+    bubbles.value = (data?.results || []).map(toBubble)
   } catch { /* 首頁不需要因此報錯 */ }
 })
 </script>
@@ -178,6 +217,72 @@ onMounted(async () => {
   bottom: -50px;
   right: -50px;
   opacity: 0.1;
+}
+
+/* 題目泡泡 */
+.hero-bubbles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: size;
+  /* 中間淡掉，標題才看得清楚 */
+  -webkit-mask-image: radial-gradient(ellipse 400px 66% at center, rgba(0, 0, 0, 0.15) 45%, #000 100%);
+  mask-image: radial-gradient(ellipse 400px 66% at center, rgba(0, 0, 0, 0.15) 45%, #000 100%);
+}
+
+.bubble {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 14px;
+  white-space: nowrap;
+  animation: bubble-gather cubic-bezier(0.4, 0.2, 0.8, 0.7) infinite;
+}
+
+.bubble.depth-0 {
+  filter: blur(1px);
+}
+
+.bubble.depth-1 {
+  filter: blur(2px);
+  font-size: 17px;
+}
+
+.bubble.depth-2 {
+  filter: blur(3px);
+  font-size: 12px;
+}
+
+/* 從畫面邊緣（x、y 是方向）走到中央，邊走邊縮小、變淡 */
+@keyframes bubble-gather {
+  from {
+    transform: translate(-50%, -50%) translate(calc(var(--x) * 62cqw), calc(var(--y) * 66cqh)) scale(1.1);
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 0.9;
+  }
+
+  70% {
+    opacity: 0.6;
+  }
+
+  to {
+    transform: translate(-50%, -50%) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation-play-state: paused;
+  }
 }
 
 .hero-content {
