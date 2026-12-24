@@ -165,47 +165,49 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-container">
-    <!-- Header -->
-    <header>
-      <div class="header-content">
-        <div class="header-left">
-          <div class="header-text">
-            <h1><router-link to="/" class="home-link">ExamPrep</router-link></h1>
-            <p>歷屆試題練習、計時考和錯題複習</p>
+  <div class="app-container" :class="{ 'on-landing': route.name === 'Landing' }">
+    <div class="site-top">
+      <!-- Header -->
+      <header>
+        <div class="header-content">
+          <div class="header-left">
+            <div class="header-text">
+              <h1><router-link to="/" class="home-link">ExamPrep</router-link></h1>
+              <p>歷屆試題練習、計時考和錯題複習</p>
+            </div>
           </div>
-        </div>
 
-        <!-- Desktop Actions -->
-        <div class="user-section hidden-tablet">
-          <ThemeToggle />
-          <div v-if="isAuthenticated" class="user-info">
-            <router-link to="/profile" class="username-link">{{ currentUser?.username }}</router-link>
-            <span v-if="currentUser?.isAdmin" class="admin-badge">管理員</span>
-            <button class="btn btn-logout" @click="handleLogout">
-              登出
-            </button>
+          <!-- Desktop Actions -->
+          <div class="user-section hidden-tablet">
+            <ThemeToggle />
+            <div v-if="isAuthenticated" class="user-info">
+              <router-link to="/profile" class="username-link">{{ currentUser?.username }}</router-link>
+              <span v-if="currentUser?.isAdmin" class="admin-badge">管理員</span>
+              <button class="btn btn-logout" @click="handleLogout">
+                登出
+              </button>
+            </div>
+            <button v-else class="btn btn-login" @click="handleLogin">登入</button>
           </div>
-          <button v-else class="btn btn-login" @click="handleLogin">登入</button>
+
+          <!-- Hamburger Button (Tablet/Mobile) -->
+          <button class="hamburger-btn hidden-desktop" @click="showMobileMenu = true">
+            <i class="bi bi-list"></i>
+          </button>
         </div>
+      </header>
 
-        <!-- Hamburger Button (Tablet/Mobile) -->
-        <button class="hamburger-btn hidden-desktop" @click="showMobileMenu = true">
-          <i class="bi bi-list"></i>
-        </button>
-      </div>
-    </header>
-
-    <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
-    <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet">
-      <div class="nav-container">
-        <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
-          exact-active-class="active">
-          <i :class="['bi', tab.icon, 'me-1']"></i>
-          {{ tab.name }}
-        </router-link>
-      </div>
-    </nav>
+      <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
+      <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet">
+        <div class="nav-container">
+          <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
+            exact-active-class="active">
+            <i :class="['bi', tab.icon, 'me-1']"></i>
+            {{ tab.name }}
+          </router-link>
+        </div>
+      </nav>
+    </div>
 
     <!-- Main Content -->
     <main class="main-content">
@@ -515,6 +517,30 @@ nav a.active {
   color: var(--primary);
   border-bottom-color: var(--primary);
   background: transparent;
+}
+
+/* 首頁：header 和導航欄透明，疊在滿版的第一屏上面。
+   其他頁不能讓外層產生方塊，導航欄才能一直黏在頂端 */
+.site-top {
+  display: contents;
+}
+
+.on-landing {
+  position: relative;
+}
+
+.on-landing .site-top {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 50;
+}
+
+.on-landing header,
+.on-landing nav.desktop-nav {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 /* Main */

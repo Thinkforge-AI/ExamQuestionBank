@@ -186,7 +186,13 @@ onMounted(async () => {
 .hero-section {
   background: var(--gradient-hero);
   color: var(--text-primary);
-  padding: 100px 24px 80px;
+  /* 撐滿整個畫面；上面留給疊在上面的 header */
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 150px 24px 80px;
   text-align: center;
   position: relative;
   overflow: hidden;
@@ -225,9 +231,11 @@ onMounted(async () => {
   inset: 0;
   pointer-events: none;
   container-type: size;
-  /* 中間淡掉，標題才看得清楚 */
-  -webkit-mask-image: radial-gradient(ellipse 400px 66% at center, rgba(0, 0, 0, 0.15) 45%, #000 100%);
-  mask-image: radial-gradient(ellipse 400px 66% at center, rgba(0, 0, 0, 0.15) 45%, #000 100%);
+  /* 中間和上方淡掉，標題和 header 的字才看得清楚 */
+  mask-image:
+    radial-gradient(ellipse 420px 330px at center, rgba(0, 0, 0, 0.15) 45%, #000 100%),
+    linear-gradient(transparent 90px, #000 210px);
+  mask-composite: intersect;
 }
 
 .bubble {
@@ -594,7 +602,7 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .hero-section {
-    padding: 80px 16px 70px;
+    padding: 130px 16px 70px;
   }
 
   .hero-title {
