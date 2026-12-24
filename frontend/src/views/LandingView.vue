@@ -103,7 +103,7 @@
     <!-- Footer Section -->
     <footer class="site-footer">
       <div class="container">
-        <p class="copyright">司律考題練習題庫系統</p>
+        <p class="copyright">國考題庫</p>
       </div>
     </footer>
   </div>

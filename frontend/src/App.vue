@@ -173,8 +173,8 @@ onUnmounted(() => {
       <div class="header-content">
         <div class="header-left">
           <div class="header-text">
-            <h1>司律考題練習題庫系統</h1>
-            <p>整合歷屆司法官／律師考題，提供智慧複習、學習追蹤與快閃卡管理</p>
+            <h1>國考題庫</h1>
+            <p>導遊、領隊與司律歷屆試題，練習、計時考和錯題複習</p>
           </div>
         </div>
 
