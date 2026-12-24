@@ -24,7 +24,7 @@
                         :external-filters="searchFilters" :search-page="searchPage"
                         :search-page-size-value="searchPageSize" @search-questions="handleQuestionListSearch"
                         @load-tags="loadTags" @update:selected-ids="handleSelectedIdsChange"
-                        @item-action="handleQuestionItemAction">
+                        @item-action="handleQuestionItemAction" @start="startFromList">
                         <!-- Custom toolbar buttons for practice mode -->
                         <template #toolbar-buttons="{ selectedIds, clearSelection }">
                             <button class="toolbar-btn toolbar-btn-accent" @click="batchPractice"
@@ -78,7 +78,6 @@
 
                         <!-- Custom item actions for practice mode -->
                         <template #item-actions="{ item }">
-                            <button class="btn btn-sm" @click="startSingleQuizFromSearch(item)">練習</button>
                             <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromSearch(item)"><i class="bi bi-stars"></i></button>
                         </template>
                     </QuestionList>
@@ -152,9 +151,6 @@
 
                 <!-- Wrong Questions Tab -->
                 <section v-if="currentTab === 'wrong' && !quizMode">
-                    <div v-if="wrongQuestions.length" class="section-actions">
-                        <button class="btn btn-primary" @click="startQuiz(wrongQuestions, 'wrong')">全部重測</button>
-                    </div>
                     <QuestionList 
                         mode="practice" 
                         list-mode="wrong"
@@ -165,6 +161,8 @@
                         :search-results="wrongQuestionsForList"
                         :total-search-count="wrongQuestions.length"
                         @update:selected-ids="handleWrongSelectedIds"
+                        start-label="全部重測"
+                        @start="startQuiz($event, 'wrong')"
                         @item-action="handleWrongItemAction">
                         <!-- Extra badges slot for wrong count -->
                         <template #item-extra-badges="{ item }">
@@ -193,7 +191,6 @@
                         </template>
                         <!-- Custom item actions -->
                         <template #item-actions="{ item }">
-                            <button class="btn btn-sm" @click="startSingleQuiz(item)">重測</button>
                             <button class="btn btn-icon" :class="{ on: item.is_in_flashcard }"
                                 :title="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
                                 :aria-label="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
@@ -208,9 +205,6 @@
 
                 <!-- Bookmarks Tab -->
                 <section v-if="currentTab === 'bookmarks' && !quizMode">
-                    <div v-if="bookmarks.length" class="section-actions">
-                        <button class="btn btn-primary" @click="startQuiz(bookmarks, 'bookmark')">全部練習</button>
-                    </div>
                     <QuestionList 
                         mode="practice" 
                         list-mode="bookmark"
@@ -221,6 +215,8 @@
                         :search-results="bookmarksForList"
                         :total-search-count="bookmarks.length"
                         @update:selected-ids="handleBookmarkSelectedIds"
+                        start-label="全部練習"
+                        @start="startQuiz($event, 'bookmark')"
                         @item-action="handleBookmarkItemAction">
                         <!-- Custom toolbar buttons -->
                         <template #toolbar-buttons="{ selectedIds, clearSelection }">
@@ -244,7 +240,6 @@
                         </template>
                         <!-- Custom item actions -->
                         <template #item-actions="{ item }">
-                            <button class="btn btn-sm" @click="startSingleQuiz(item)">練習</button>
                             <button class="btn btn-icon" :class="{ on: item.is_in_flashcard }"
                                 :title="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
                                 :aria-label="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
@@ -864,7 +859,7 @@ const restoreReturnPosition = async () => {
     const el = document.querySelector(`.search-question-item[data-question-id="${CSS.escape(String(saved.id))}"]`)
     if (!el) return
     el.scrollIntoView({ block: 'center' })
-    el.querySelector('.search-question-actions button, input[type="checkbox"]')?.focus({ preventScroll: true })
+    el.querySelector('.question-open')?.focus({ preventScroll: true })
 }
 
 // Search functions
@@ -1325,6 +1320,12 @@ const closeSearchResults = () => {
 const getDifficultyLabel = (difficulty) => {
     const labels = { easy: '簡單', medium: '中等', hard: '困難' }
     return labels[difficulty] || difficulty
+}
+
+// 從列表開始練習，回來時停在點的那一題
+const startFromList = (questions) => {
+    rememberReturnPosition(questions[0].id)
+    startQuiz(questions, 'practice')
 }
 
 const startSingleQuizFromSearch = (question) => {
@@ -2499,10 +2500,6 @@ onUnmounted(() => {
     background: var(--primary-hover);
 }
 
-.section-actions {
-    display: flex;
-    justify-content: flex-end;
-}
 
 
 

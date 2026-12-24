@@ -148,16 +148,25 @@
           <input type="checkbox" :checked="isAllSelected" @change="toggleSelectAll">
           <span>全選本頁 ({{ filteredQuestions.length }} 題)</span>
         </label>
-        <span v-if="mode === 'practice'" class="list-total">共 {{ totalSearchCount }} 題</span>
+        <template v-if="mode === 'practice'">
+          <span class="list-total">共 {{ totalSearchCount }} 題</span>
+          <button type="button" class="start-button" @click="$emit('start', filteredQuestions)">
+            <i class="bi bi-play-fill" aria-hidden="true"></i> {{ startLabel }}
+          </button>
+        </template>
       </div>
 
-      <div v-for="item in filteredQuestions" :key="item.id" class="search-question-item"
+      <div v-for="(item, index) in filteredQuestions" :key="item.id" class="search-question-item"
         :data-question-id="item.id"
-        :class="{ selected: selectedIds.includes(item.id) }" @click="toggleCheck(item.id)">
-        <input type="checkbox" :checked="selectedIds.includes(item.id)" class="search-question-checkbox" @click.stop
-          @change="toggleCheck(item.id)" />
+        :class="{ selected: selectedIds.includes(item.id) }"
+        @click="mode === 'practice' ? $emit('start', filteredQuestions.slice(index)) : toggleCheck(item.id)">
+        <label class="check-area" @click.stop>
+          <input type="checkbox" :checked="selectedIds.includes(item.id)" class="search-question-checkbox"
+            aria-label="選取這題" @change="toggleCheck(item.id)" />
+        </label>
         <div v-if="mode === 'practice'" class="search-question-info">
-          <div class="search-question-content">{{ item.question_content || item.content }}</div>
+          <button type="button" class="search-question-content question-open" title="從這題開始練習"
+            @click.stop="$emit('start', filteredQuestions.slice(index))">{{ item.question_content || item.content }}</button>
           <div class="question-meta">
             <span v-for="text in getMeta(item)" :key="text">{{ text }}</span>
             <slot name="item-extra-badges" :item="item"></slot>
@@ -297,6 +306,11 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
+  // 練習模式下，列表上方那顆開始按鈕的字
+  startLabel: {
+    type: String,
+    default: '練習本頁'
+  },
   // 篩選選單的選項：{ subjects, categories, years }
   facets: {
     type: Object,
@@ -347,6 +361,7 @@ const emit = defineEmits([
   'load-tags',
   'add-search-results',
   'item-action',
+  'start',
   'item-click'
 ])
 
@@ -1033,13 +1048,72 @@ defineExpose({ selectedIds, clearSelection })
 }
 
 .list-total {
+  margin-left: auto;
   color: var(--text-secondary);
   font-size: 14px;
 }
 
+.start-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-left: 14px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.start-button:hover {
+  background: var(--primary-hover);
+}
+
+.check-area {
+  display: contents;
+}
+
+/* 點整列就開始練習；勾選框自己有一塊比較大的可點範圍 */
 .practice-mode .search-question-item {
   align-items: center;
-  padding: 16px;
+  gap: 0;
+  padding: 0 16px 0 0;
+}
+
+.practice-mode .check-area {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex-shrink: 0;
+  width: 50px;
+  cursor: pointer;
+}
+
+.practice-mode .search-question-checkbox {
+  position: static;
+  margin: 0;
+}
+
+.practice-mode .search-question-info {
+  padding: 16px 12px 16px 0;
+}
+
+.question-open {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.practice-mode .search-question-item:hover .question-open {
+  color: var(--primary-text);
 }
 
 .practice-mode .search-question-content {
@@ -1093,6 +1167,20 @@ defineExpose({ selectedIds, clearSelection })
 @media (max-width: 768px) {
   .practice-mode .search-question-content {
     -webkit-line-clamp: 4;
+  }
+
+  .practice-mode .search-question-item {
+    flex-direction: row;
+  }
+
+  .practice-mode .search-question-info {
+    width: auto;
+  }
+
+  .practice-mode .search-question-actions {
+    width: auto;
+    margin: 0;
+    flex-wrap: nowrap;
   }
 
   .practice-mode .search-question-actions :deep(.btn) {
