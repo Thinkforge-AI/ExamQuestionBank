@@ -60,10 +60,10 @@
           </div>
           <div class="feature-card">
             <div class="feature-icon purple">
-              <i class="bi bi-cpu"></i>
+              <i class="bi bi-shuffle"></i>
             </div>
-            <h3>AI 解題</h3>
-            <p>看不懂的題目可以直接問 AI，請它解釋選項和考點</p>
+            <h3>模擬考</h3>
+            <p>從錯題、收藏或整個題庫隨機抽題，題數自己決定</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon green">

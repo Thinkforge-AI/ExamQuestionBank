@@ -50,13 +50,6 @@
     <!-- Creative Features Toolbar -->
     <div class="creative-toolbar">
       <button 
-        class="btn btn-sm btn-light-primary" 
-        @click="handleAskAI"
-        :disabled="!hasContent"
-      >
-        <i class="bi bi-stars"></i> Ask AI
-      </button>
-      <button 
         class="btn btn-sm btn-light-warning" 
         @click="handleGenerateFlashcard"
         :disabled="!hasContent || isGenerating"
@@ -136,7 +129,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['save', 'cancel', 'delete', 'ask-ai', 'toggle-position'])
+const emit = defineEmits(['save', 'cancel', 'delete', 'toggle-position'])
 
 const formData = ref({
   id: null,
@@ -174,10 +167,6 @@ function removeTag(index) {
 
 function save() {
   emit('save', formData.value)
-}
-
-function handleAskAI() {
-  emit('ask-ai', formData.value.content)
 }
 
 async function handleGenerateFlashcard() {

@@ -1,7 +1,7 @@
 <template>
     <div class="split-view-container">
         <!-- Main Content Panel -->
-        <div class="main-panel" :style="mainPanelStyle">
+        <div class="main-panel">
             <div class="container">
                 <div class="page-top">
                     <nav class="tabs" aria-label="練習內容">
@@ -45,10 +45,6 @@
                             </button>
                         </template>
 
-                        <!-- Custom item actions for practice mode -->
-                        <template #item-actions="{ item }">
-                            <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromSearch(item)"><i class="bi bi-stars"></i></button>
-                        </template>
                     </QuestionList>
                 </div>
 
@@ -66,9 +62,6 @@
                             >
                                 <i :class="isFlagged(currentQuestion?.id) ? 'bi bi-flag-fill' : 'bi bi-flag'"></i>
                             </button>
-                            <button v-if="showAnswer" class="btn btn-ghost"
-                                @click="startAskAiFromQuestion(currentQuestion, currentOptions)">Ask
-                                AI</button>
                             <button class="btn btn-secondary" @click="exitQuiz">結束練習</button>
                         </div>
                     </div>
@@ -157,7 +150,6 @@
                                 <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
                             <button class="btn btn-icon" title="標記為已複習" aria-label="標記為已複習" @click="markReviewed(item.id)"><i class="bi bi-check2"></i></button>
-                            <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromQuestion(item)"><i class="bi bi-stars"></i></button>
                         </template>
                     </QuestionList>
                 </section>
@@ -195,52 +187,11 @@
                                 <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
                             <button class="btn btn-icon" title="取消收藏" aria-label="取消收藏" @click="removeBookmark(item.question)"><i class="bi bi-bookmark-x"></i></button>
-                            <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromQuestion(item)"><i class="bi bi-stars"></i></button>
                         </template>
                     </QuestionList>
                 </section>
             </div>
         </div>
-
-        <!-- Draggable Divider -->
-        <div v-if="isChatOpen" class="split-divider" @mousedown="startDrag" @touchstart="startDrag">
-            <div class="divider-handle"></div>
-        </div>
-
-        <!-- AI Chat Panel (Split View / Mobile Overlay) -->
-        <div v-if="isChatOpen" class="chat-panel-split" :class="{ 'mobile-open': isChatOpen }" :style="chatPanelStyle">
-            <div class="chat-panel-header">
-                <div class="chat-panel-title">
-                    <span class="chat-icon">AI</span>
-                    <span>Ask AI</span>
-                </div>
-                <button class="btn-close" @click="closeChat" aria-label="關閉">×</button>
-            </div>
-            <AIChatInterface :prefill="chatPrefill" class="chat-panel-content" />
-        </div>
-
-        <!-- Mobile Overlay Background -->
-        <div v-if="isChatOpen" class="mobile-overlay" @click="closeChat"></div>
-
-        <!-- Floating Ask AI Button (Draggable) - Hidden when CiteRight extension is present -->
-        <button
-            v-if="!isChatOpen && !isExtensionPresent"
-            class="floating-ai-btn"
-            :style="floatingBtnStyle"
-            @mousedown="startFloatingDrag"
-            @touchstart="startFloatingDrag"
-            aria-label="Ask AI"
-        >
-            <svg class="floating-ai-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Magnifying glass -->
-                <circle cx="10" cy="10" r="6" stroke="currentColor" stroke-width="2"/>
-                <line x1="14.5" y1="14.5" x2="20" y2="20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                <!-- Sparkles -->
-                <path d="M18 4L18.5 5.5L20 6L18.5 6.5L18 8L17.5 6.5L16 6L17.5 5.5L18 4Z" fill="currentColor"/>
-                <path d="M4 2L4.35 3L5 3.35L4.35 3.7L4 4.7L3.65 3.7L3 3.35L3.65 3L4 2Z" fill="currentColor"/>
-                <path d="M5 14L5.25 14.75L6 15L5.25 15.25L5 16L4.75 15.25L4 15L4.75 14.75L5 14Z" fill="currentColor"/>
-            </svg>
-        </button>
 
         <!-- Mock Exam Dialog -->
         <div v-if="showMockExamDialog" class="mock-exam-overlay" @click.self="closeMockExamDialog">
@@ -358,13 +309,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useExamStore } from '@/stores/examStore'
 import questionService from '@/services/questionService'
 import flashcardService from '@/services/flashcardService'
 import { useTagStore } from '@/stores/tagStore'
-import AIChatInterface from '@/components/AIChatInterface.vue'
 import QuestionList from '@/components/QuestionList.vue'
 import QuestionFilterPanel from '@/components/common/QuestionFilterPanel.vue'
 import PaginationControl from '@/components/common/PaginationControl.vue'
@@ -566,8 +516,6 @@ const handleBookmarkSelectedIds = (ids) => {
 const handleWrongItemAction = (action, item) => {
     if (action === 'practice') {
         startSingleQuiz(item)
-    } else if (action === 'ask-ai') {
-        startAskAiFromQuestion(item)
     } else if (action === 'flashcard') {
         toggleFlashcard(item)
     }
@@ -577,8 +525,6 @@ const handleWrongItemAction = (action, item) => {
 const handleBookmarkItemAction = (action, item) => {
     if (action === 'practice') {
         startSingleQuiz(item)
-    } else if (action === 'ask-ai') {
-        startAskAiFromQuestion(item)
     } else if (action === 'flashcard') {
         toggleFlashcard(item)
     }
@@ -637,51 +583,6 @@ const batchRemoveBookmarks = async (selectedIds) => {
 }
 
 const getLabel = (order) => String.fromCharCode(64 + (order || 1))
-
-const buildPracticeAskAiPrompt = (question, options = []) => {
-    if (!question) return ''
-
-    const content = question.content || question.question_content || ''
-    const normalizedOptions = Array.isArray(options) ? options : []
-    const optionsText = normalizedOptions
-        .map((option, index) => `${getLabel(index + 1)}. ${option.content}`)
-        .join('\n')
-
-    const correctOption = normalizedOptions.find((option) => option.is_correct)
-    const correctIndex = correctOption ? normalizedOptions.indexOf(correctOption) : -1
-    const correctAnswer = correctOption
-        ? `\n\n正確答案：${getLabel(correctIndex + 1)}. ${correctOption.content}`
-        : ''
-
-    if (!optionsText) {
-        return `題目：${content}\n\n請幫我解析這題，說明考點、作答思路，並提醒容易誤選的地方。`
-    }
-
-    return `題目：${content}\n\n選項：\n${optionsText}${correctAnswer}\n\n請幫我解析這題，說明為什麼正確答案是這個，並比較其他選項為什麼不對。`
-}
-
-const startAskAiFromQuestion = async (question, existingOptions = null) => {
-    if (!question) return
-
-    const questionId = question.question || question.id
-    const immediatePrompt = buildPracticeAskAiPrompt(question, existingOptions || [])
-    if (immediatePrompt) {
-        openChat(immediatePrompt)
-    }
-
-    if (existingOptions?.length || !questionId) return
-
-    try {
-        const res = await questionService.getQuestionOptions(questionId)
-        openChat(buildPracticeAskAiPrompt(question, res.data || []))
-    } catch (e) {
-        console.error('Failed to load question options for AI:', e)
-    }
-}
-
-const startAskAiFromSearch = async (question) => {
-    await startAskAiFromQuestion(question)
-}
 
 const loadData = async () => {
     loadingExams.value = true
@@ -948,8 +849,6 @@ const handleSelectedIdsChange = (ids) => {
 const handleQuestionItemAction = (action, item) => {
     if (action === 'practice') {
         startSingleQuizFromSearch(item)
-    } else if (action === 'ask-ai') {
-        startAskAiFromSearch(item)
     } else if (action === 'flashcard') {
         addToFlashcard(item.id)
         // Refresh search results to update flashcard status
@@ -1285,29 +1184,6 @@ const startSingleQuizFromSearch = (question) => {
     })
 }
 
-const openChatFromSearchQuestion = async (question) => {
-    const content = question.content || ''
-    const questionId = question.id
-
-    try {
-        const res = await questionService.getQuestionOptions(questionId)
-        const options = res.data || []
-
-        if (options.length > 0) {
-            const optionsText = options.map((o, index) => `${getLabel(index + 1)}. ${o.content}`).join('\n')
-            const correctOpt = options.find(o => o.is_correct)
-            let order = options.indexOf(correctOpt) + 1
-            const correctAnswer = correctOpt ? `\n\n正確答案：${getLabel(order)}. ${correctOpt.content}` : ''
-            openChat(`題目：${content}\n\n選項：\n${optionsText}${correctAnswer}\n\n請幫我解析這道題目，解釋為什麼正確答案是對的？`)
-        } else {
-            openChat(`題目：${content}\n\n請幫我解析這道題目`)
-        }
-    } catch (e) {
-        console.error('Failed to load question options for AI:', e)
-        openChat(`題目：${content}\n\n請幫我解析這道題目`)
-    }
-}
-
 // Mock Exam Functions
 const openMockExamDialog = () => {
     // Reset sources
@@ -1349,13 +1225,11 @@ const startMockExam = async () => {
         bookmarks.value.forEach(addQuestion)
     }
 
-    // Collect from all questions (fetch random from server)
+    // Collect from all questions (shuffled below)
     if (mockExamSources.all) {
         try {
-            const count = Math.min(mockExamQuestionCount.value, 100)
-            const res = await questionService.getQuestions({ page_size: count, random: true })
-            const questions = res.data?.results || res.data || []
-            questions.forEach(q => addQuestion({ id: q.id, content: q.content, subject: q.subject }))
+            const ids = await questionService.getAllQuestionIds()
+            ids.forEach(id => addQuestion({ id }))
         } catch (e) {
             console.error('Failed to fetch all questions:', e)
         }
@@ -1527,237 +1401,6 @@ const removeBookmark = async (questionId) => {
     }
 }
 
-const composeQuestionPrompt = (question, options = null) => {
-    if (!question) return ''
-    const content = question.content || question.question_content || ''
-    const opts = options || currentOptions.value
-    const optionsText = opts.map((o, index) => `${getLabel(index + 1)}. ${o.content}`).join('\n')
-    const correctOpt = opts.find(o => o.is_correct)
-    let order = opts.indexOf(correctOpt) + 1
-    const correctAnswer = correctOpt ? `正確答案：${getLabel(order)}. ${correctOpt.content}` : ''
-    return `題目：${content}\n\n選項：\n${optionsText}\n\n${correctAnswer}\n\n請解釋為什麼這個答案是正確的？`
-}
-
-const openChatFromQuestion = async (question) => {
-    const content = question.question_content || question.content || ''
-    const questionId = question.question || question.id
-
-    try {
-        // Load options for this question to provide full context to AI
-        const res = await questionService.getQuestionOptions(questionId)
-        const options = res.data || []
-
-        if (options.length > 0) {
-            // Compose full prompt with question and all options
-            const optionsText = options.map((o, index) => `${getLabel(index + 1)}. ${o.content}`).join('\n')
-            const correctOpt = options.find(o => o.is_correct)
-            let order = options.indexOf(correctOpt) + 1
-            const correctAnswer = correctOpt ? `\n\n正確答案：${getLabel(order)}. ${correctOpt.content}` : ''
-            openChat(`題目：${content}\n\n選項：\n${optionsText}${correctAnswer}\n\n請幫我解析這道題目，解釋為什麼正確答案是對的？`)
-        } else {
-            // Fallback if no options available
-            openChat(`題目：${content}\n\n請幫我解析這道題目`)
-        }
-    } catch (e) {
-        console.error('Failed to load question options for AI:', e)
-        openChat(`題目：${content}\n\n請幫我解析這道題目`)
-    }
-}
-
-// Split View State
-const isChatOpen = ref(false)
-const chatPrefill = ref({ text: '', stamp: Date.now() })
-const splitRatio = ref(0.6) // Main panel takes 60% by default
-const isDragging = ref(false)
-const minPanelWidth = 300 // Minimum width for each panel in pixels
-
-// Extension detection - hide Ask AI button when CiteRight extension is present
-const isExtensionPresent = ref(false)
-
-// Floating button draggable state
-const floatingBtnPos = ref({ x: null, y: null }) // null means use default position
-const isFloatingDragging = ref(false)
-const floatingDragStart = ref({ x: 0, y: 0 })
-const floatingBtnStartPos = ref({ x: 0, y: 0 })
-const hasDragged = ref(false)
-
-// Computed style for floating button
-const floatingBtnStyle = computed(() => {
-    if (floatingBtnPos.value.x === null || floatingBtnPos.value.y === null) {
-        return {} // Use default CSS position
-    }
-    return {
-        left: `${floatingBtnPos.value.x}px`,
-        top: `${floatingBtnPos.value.y}px`,
-        right: 'auto',
-        bottom: 'auto',
-        transition: floatingBtnPos.value.snapping ? 'left 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.3s ease' : 'none'
-    }
-})
-
-// Computed styles for split view
-const mainPanelStyle = computed(() => {
-    if (!isChatOpen.value) {
-        return { width: '100%' }
-    }
-    return { width: `calc(${splitRatio.value * 100}% - 4px)` }
-})
-
-const chatPanelStyle = computed(() => {
-    if (!isChatOpen.value) {
-        return { display: 'none' }
-    }
-    return { width: `calc(${(1 - splitRatio.value) * 100}% - 4px)` }
-})
-
-// Drag handlers for the divider
-const startDrag = (e) => {
-    isDragging.value = true
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-
-    document.addEventListener('mousemove', onDrag)
-    document.addEventListener('mouseup', stopDrag)
-    document.addEventListener('touchmove', onDrag)
-    document.addEventListener('touchend', stopDrag)
-}
-
-const onDrag = (e) => {
-    if (!isDragging.value) return
-
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX
-    const containerWidth = window.innerWidth
-
-    let newRatio = clientX / containerWidth
-
-    // Enforce minimum panel widths
-    const minRatio = minPanelWidth / containerWidth
-    const maxRatio = 1 - minRatio
-
-    newRatio = Math.max(minRatio, Math.min(maxRatio, newRatio))
-    splitRatio.value = newRatio
-}
-
-const stopDrag = () => {
-    isDragging.value = false
-    document.body.style.cursor = ''
-    document.body.style.userSelect = ''
-
-    document.removeEventListener('mousemove', onDrag)
-    document.removeEventListener('mouseup', stopDrag)
-    document.removeEventListener('touchmove', onDrag)
-    document.removeEventListener('touchend', stopDrag)
-}
-
-// Floating AI button drag handlers
-const startFloatingDrag = (e) => {
-    e.preventDefault()
-    isFloatingDragging.value = true
-    hasDragged.value = false
-
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY
-
-    floatingDragStart.value = { x: clientX, y: clientY }
-
-    // Get current button position
-    const btn = e.currentTarget
-    const rect = btn.getBoundingClientRect()
-    floatingBtnStartPos.value = { x: rect.left, y: rect.top }
-
-    // If this is first drag and position is null, initialize from current position
-    if (floatingBtnPos.value.x === null) {
-        floatingBtnPos.value = { x: rect.left, y: rect.top, side: 'right', snapping: false }
-    }
-    floatingBtnPos.value.snapping = false
-
-    document.addEventListener('mousemove', onFloatingDrag)
-    document.addEventListener('mouseup', stopFloatingDrag)
-    document.addEventListener('touchmove', onFloatingDrag, { passive: false })
-    document.addEventListener('touchend', stopFloatingDrag)
-}
-
-const onFloatingDrag = (e) => {
-    if (!isFloatingDragging.value) return
-    e.preventDefault()
-
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY
-
-    const deltaX = clientX - floatingDragStart.value.x
-    const deltaY = clientY - floatingDragStart.value.y
-
-    // Check if user has moved enough to count as a drag
-    if (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5) {
-        hasDragged.value = true
-    }
-
-    const btnSize = 56
-    const padding = 16
-
-    // Allow free movement during drag
-    let newX = floatingBtnStartPos.value.x + deltaX
-    let newY = floatingBtnStartPos.value.y + deltaY
-
-    // Constrain to viewport
-    newX = Math.max(padding, Math.min(window.innerWidth - btnSize - padding, newX))
-    newY = Math.max(padding, Math.min(window.innerHeight - btnSize - padding, newY))
-
-    floatingBtnPos.value = { ...floatingBtnPos.value, x: newX, y: newY, snapping: false }
-}
-
-const stopFloatingDrag = () => {
-    isFloatingDragging.value = false
-
-    document.removeEventListener('mousemove', onFloatingDrag)
-    document.removeEventListener('mouseup', stopFloatingDrag)
-    document.removeEventListener('touchmove', onFloatingDrag)
-    document.removeEventListener('touchend', stopFloatingDrag)
-
-    // If not dragged, treat as click
-    if (!hasDragged.value) {
-        openChat()
-        return
-    }
-
-    // Snap to nearest side with animation
-    const btnSize = 56
-    const padding = 16
-    const currentX = floatingBtnPos.value.x
-    const midPoint = window.innerWidth / 2
-
-    // Determine which side to snap to
-    const side = (currentX + btnSize / 2) < midPoint ? 'left' : 'right'
-    const targetX = side === 'left' ? padding : window.innerWidth - btnSize - padding
-
-    // Enable snapping animation and set target position
-    floatingBtnPos.value = {
-        ...floatingBtnPos.value,
-        x: targetX,
-        side,
-        snapping: true
-    }
-}
-
-const openChat = (prefillText = '') => {
-    chatPrefill.value = { text: prefillText, stamp: Date.now() }
-    isChatOpen.value = true
-}
-
-const closeChat = () => {
-    isChatOpen.value = false
-}
-
-const handleResize = () => {
-    // Ensure split ratio respects minimum widths on resize
-    const containerWidth = window.innerWidth
-    const minRatio = minPanelWidth / containerWidth
-    const maxRatio = 1 - minRatio
-
-    if (splitRatio.value < minRatio) splitRatio.value = minRatio
-    if (splitRatio.value > maxRatio) splitRatio.value = maxRatio
-}
-
 // Watch for focused question and scroll to it when loaded
 watch([focusedQuestionEl, () => loadingWrong.value], async ([el, loading]) => {
     if (el && !loading) {
@@ -1778,33 +1421,7 @@ onMounted(() => {
     loadData()
     loadTags()
     loadFacets()
-    window.addEventListener('resize', handleResize)
-
-    // Detect CiteRight extension by checking for its floating button injected into the DOM
-    // Detect CiteRight extension by checking for its marker element
-    const checkExtension = () => {
-        const extensionMarker = document.querySelector('#citeright-extension-marker')
-        const extensionBtn = document.querySelector('.floating-sidebar-btn')
-        if (extensionMarker || extensionBtn) {
-            isExtensionPresent.value = true
-            console.log('[Practice] CiteRight extension detected, hiding Ask AI button')
-        }
-    }
-    
-    // Check immediately and also after a short delay (extension may inject later)
-    checkExtension()
-    setTimeout(checkExtension, 1000)
-    setTimeout(checkExtension, 3000)
     // The initial question search is driven by the route watcher above.
-})
-
-onUnmounted(() => {
-    window.removeEventListener('resize', handleResize)
-    // Clean up any lingering drag state
-    document.removeEventListener('mousemove', onDrag)
-    document.removeEventListener('mouseup', stopDrag)
-    document.removeEventListener('touchmove', onDrag)
-    document.removeEventListener('touchend', stopDrag)
 })
 </script>
 
@@ -1819,6 +1436,7 @@ onUnmounted(() => {
 
 /* Main Content Panel */
 .main-panel {
+    width: 100%;
     height: 100%;
     overflow-y: auto;
     background: var(--bg-soft);
@@ -1829,79 +1447,6 @@ onUnmounted(() => {
     max-width: 1180px;
     padding: 20px;
     margin: 0 auto;
-}
-
-/* Draggable Divider */
-.split-divider {
-    width: 8px;
-    background: var(--surface-hover);
-    cursor: col-resize;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: background 0.2s;
-    position: relative;
-}
-
-.split-divider:hover,
-.split-divider:active {
-    background: #d3d8df;
-}
-
-.divider-handle {
-    width: 4px;
-    height: 40px;
-    background: #9ca3af;
-    border-radius: 2px;
-    transition: background 0.2s;
-}
-
-.split-divider:hover .divider-handle,
-.split-divider:active .divider-handle {
-    background: #6b7280;
-}
-
-/* AI Chat Split Panel */
-.chat-panel-split {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface);
-    border-left: 1px solid var(--border);
-    overflow: hidden;
-    transition: width 0.1s ease;
-}
-
-.chat-panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 18px;
-    background: var(--primary-soft);
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-}
-
-.chat-panel-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.chat-icon {
-    width: 26px;
-    height: 26px;
-    display: grid;
-    place-items: center;
-    border-radius: 8px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    font-weight: 700;
-    font-size: 13px;
 }
 
 .btn-close {
@@ -1920,13 +1465,6 @@ onUnmounted(() => {
     background: var(--primary-soft);
     color: var(--text-primary);
 }
-
-.chat-panel-content {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-}
-
 
 /* Search Section */
 .search-section {
@@ -2053,8 +1591,6 @@ onUnmounted(() => {
     color: var(--text-primary);
 }
 
-
-
 .question-meta {
     display: flex;
     flex-wrap: wrap;
@@ -2133,66 +1669,13 @@ onUnmounted(() => {
 
 /* Practice Mode Cards */
 
-
-
-
-
-
 /* Historical Exam Card - Blue theme */
-
-
 
 /* Mock Exam Card - Purple theme */
 
-
-
 /* Wrong Questions Card - Red/Orange theme */
 
-
-
 /* Bookmark Card - Amber/Gold theme */
-
-
-
-/* Floating AI Button */
-.floating-ai-btn {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    padding: 0;
-    background: linear-gradient(135deg, #4A90D9, #3B7FCC);
-    color: #fff;
-    border: none;
-    border-radius: 16px;
-    box-shadow: 0 4px 16px rgba(74, 144, 217, 0.4);
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-    transition: box-shadow 0.2s, transform 0.2s;
-    z-index: 100;
-}
-
-.floating-ai-btn:active {
-    cursor: grabbing;
-    transform: scale(1.05);
-}
-
-.floating-ai-btn:hover {
-    box-shadow: 0 6px 24px rgba(74, 144, 217, 0.5);
-}
-
-.floating-ai-icon {
-    width: 32px;
-    height: 32px;
-    color: #fff;
-    pointer-events: none;
-}
-
 
 /* Mock Exam Dialog */
 .mock-exam-overlay {
@@ -2447,11 +1930,6 @@ onUnmounted(() => {
 .mock-exam-button:hover {
     background: var(--primary-hover);
 }
-
-
-
-
-
 
 /* Content Section */
 .content-section {
@@ -2794,12 +2272,6 @@ onUnmounted(() => {
         padding: 16px;
     }
 
-    .chat-panel-split {
-        min-width: 350px;
-    }
-
-
-
     .quiz-header {
         flex-wrap: wrap;
         gap: 10px;
@@ -2825,11 +2297,6 @@ onUnmounted(() => {
     }
 }
 
-/* Mobile Overlay for AI Chat */
-.mobile-overlay {
-    display: none;
-}
-
 /* Mobile 手機 */
 @media (max-width: 768px) {
     .split-view-container {
@@ -2846,41 +2313,6 @@ onUnmounted(() => {
         overflow: visible; /* Let content determine height */
     }
 
-    .split-divider {
-        display: none;
-    }
-
-    .chat-panel-split {
-        position: fixed !important;
-        top: 0;
-        right: 0;
-        width: 85% !important;
-        max-width: 400px;
-        height: 100vh !important;
-        border-left: 1px solid var(--border);
-        border-top: none;
-        z-index: 1000;
-        transform: translateX(100%);
-        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
-    }
-
-    .chat-panel-split.mobile-open {
-        transform: translateX(0);
-    }
-
-    .mobile-overlay {
-        display: block;
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.4);
-        z-index: 999;
-        animation: fadeIn 0.3s ease;
-    }
-
     @keyframes fadeIn {
         from {
             opacity: 0;
@@ -2891,20 +2323,6 @@ onUnmounted(() => {
         }
     }
 
-    .chat-panel-header {
-        padding: 12px 14px;
-    }
-
-    .chat-panel-title {
-        font-size: 14px;
-    }
-
-    .chat-icon {
-        width: 24px;
-        height: 24px;
-        font-size: 12px;
-    }
-
     .btn-close {
         font-size: 18px;
     }
@@ -2913,12 +2331,7 @@ onUnmounted(() => {
         padding: 14px 10px;
     }
 
-
     .stats-section,
-
-
-
-
 
     /* Search responsive for mobile */
     .search-section {
@@ -2950,8 +2363,6 @@ onUnmounted(() => {
         gap: 8px;
     }
 
-
-
     .question-meta {
         gap: 4px;
     }
@@ -2960,8 +2371,6 @@ onUnmounted(() => {
         font-size: 10px;
         padding: 2px 6px;
     }
-
-
 
     .content-section {
         padding: 16px;
@@ -3087,10 +2496,6 @@ onUnmounted(() => {
         padding: 10px 8px;
     }
 
-
-
-
-
     .content-section {
         padding: 12px;
     }
@@ -3125,14 +2530,6 @@ onUnmounted(() => {
         font-size: 13px;
     }
 
-    .chat-panel-split {
-        width: 90% !important;
-        max-width: none;
-    }
-
-    .chat-panel-header {
-        padding: 10px 12px;
-    }
 }
 
 /* Landscape Mobile 橫向手機 */
@@ -3146,37 +2543,6 @@ onUnmounted(() => {
         height: 100%;
     }
 
-    .split-divider {
-        width: 8px;
-        height: 100%;
-        cursor: col-resize;
-    }
-
-    .divider-handle {
-        width: 4px;
-        height: 40px;
-    }
-
-    .chat-panel-split {
-        width: 50% !important;
-        height: 100%;
-        border-left: 1px solid var(--border);
-        border-top: none;
-    }
-
-}
-
-/* Ensure AI Chat Interface fills the panel */
-:deep(.ai-chat-interface) {
-    height: 100%;
-}
-
-:deep(.ai-chat-interface .chat-panel) {
-    height: 100%;
-}
-
-:deep(.ai-chat-interface .chat-input-container) {
-    flex-shrink: 0;
 }
 
 /* List Header Actions */
@@ -3474,13 +2840,7 @@ onUnmounted(() => {
     /* Switch mode cards to 2-column layout */
     
     /* Reduce mode card padding */
-    
-    
-    
-    
-    
-    
-    
+
     /* Adjust container padding and OVERRIDE global max-width constraint */
     .container {
         padding: 16px;
@@ -3491,25 +2851,9 @@ onUnmounted(() => {
     /* Add bottom padding for mobile nav bar */
     .main-panel {
         padding-bottom: 80px;
-        width: 100% !important; /* Override split-view inline styles */
-    }
-    
-    /* Hide split divider on tablet/mobile */
-    .split-divider {
-        display: none !important;
-    }
-    
-    /* Force chat panel to be full-width overlay on tablet */
-    .chat-panel-split {
-        position: fixed !important;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
         width: 100% !important;
-        z-index: 1000;
     }
-    
+
     /* Adjust filter section for smaller screens */
     .filter-row {
         flex-direction: column;
@@ -3525,10 +2869,7 @@ onUnmounted(() => {
 /* Small screens (480px and below) */
 @media (max-width: 480px) {
     /* Stack mode cards to single column on very small screens */
-    
-    
-    
-    
+
 }
 
 @media (max-width: 640px) {

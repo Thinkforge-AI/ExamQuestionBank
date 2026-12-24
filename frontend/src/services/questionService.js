@@ -23,6 +23,19 @@ const toIdList = (tags) => {
   return ids.length ? ids : null
 }
 
+// 資料庫一次最多回 1000 列，分批讀完
+const readAllQuestions = async (columns) => {
+  const PAGE = 1000
+  const rows = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('question')
+      .select(columns).order('id').range(from, from + PAGE - 1)
+    if (error) throw new Error(error.message)
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
 const questionService = {
   // Get questions with filters
   async getQuestions(params = {}) {
@@ -48,17 +61,15 @@ const questionService = {
     return { data }
   },
 
+  // 全部題目的編號，給模擬考抽題用。要登入才讀得到
+  async getAllQuestionIds() {
+    const rows = await readAllQuestions('id')
+    return rows.map((row) => row.id)
+  },
+
   // 題庫裡實際有的科目、類科和年度，給篩選選單用。沒登入時讀不到，會拿到空的清單
   async getFacets() {
-    const PAGE = 1000 // 一次最多拿這麼多列
-    const rows = []
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase.from('question')
-        .select('subject, category, year').order('id').range(from, from + PAGE - 1)
-      if (error) throw new Error(error.message)
-      rows.push(...data)
-      if (data.length < PAGE) break
-    }
+    const rows = await readAllQuestions('subject, category, year')
     const distinct = (key) => [...new Set(rows.map((row) => row[key]).filter(Boolean))]
     return {
       subjects: distinct('subject').sort(),

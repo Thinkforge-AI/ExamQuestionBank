@@ -35,7 +35,6 @@
           @save="handleSave"
           @cancel="cancelEdit"
           @delete="handleDelete"
-          @ask-ai="handleAskAI"
           @toggle-position="togglePosition"
         />
       </div>
@@ -336,10 +335,6 @@ async function handleDelete(id) {
     await store.deleteNote(id)
     store.activeNote = null
   }
-}
-
-function handleAskAI(content) {
-  alert(`AI Mock: ${content.substring(0, 50)}...`)
 }
 
 function formatDate(isoString) {

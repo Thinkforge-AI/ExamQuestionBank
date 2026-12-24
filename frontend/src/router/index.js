@@ -57,12 +57,8 @@ const router = createRouter({
       component: () => import('@/views/ExamEditView.vue'),
       meta: { requiresAdmin: true }
     },
-    {
-      path: '/ai-chat',
-      name: 'AIChat',
-      component: () => import('@/views/AIChatView.vue'),
-      meta: { requiresAuth: true }
-    },
+    // 問 AI 已經拿掉，舊連結轉到練習模式
+    { path: '/ai-chat', redirect: '/practice' },
     {
       path: '/essay-analysis',
       name: 'EssayAnalysis',
