@@ -1,162 +1,125 @@
 <template>
-  <header 
-    class="exam-header"
-    role="banner"
-    aria-label="考卷資訊"
-  >
+  <header class="exam-header" :class="{ photo }" role="banner" aria-label="考卷資訊">
+    <CardPhoto v-if="photo" :src="photo" />
+    <button type="button" class="back" aria-label="返回" title="返回" @click="$emit('back')">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </button>
     <div class="exam-info">
-      <h1 class="exam-title" id="exam-title">{{ exam?.name || '載入考卷中…' }}</h1>
-      <p v-if="exam?.description" class="exam-description" id="exam-description">{{ exam.description }}</p>
-    </div>
-    <div class="exam-meta" role="group" aria-label="題數和時間">
-      <span 
-        class="question-count" 
-      >
-        {{ exam?.questions?.length || 0 }} 題
-      </span>
-      <span 
-        v-if="exam?.timeLimit" 
-        class="time-limit"
-      >
-        {{ exam.timeLimit }} 分鐘
-      </span>
-      <div class="header-actions" role="group" aria-label="考卷操作">
-        <slot name="actions"></slot>
-      </div>
+      <p v-if="label" class="exam-label">{{ label }}</p>
+      <h1 class="exam-title">{{ title || exam?.name || '載入考卷中…' }}</h1>
+      <p v-if="exam?.description" class="exam-description">{{ exam.description }}</p>
+      <p class="exam-meta">
+        <span class="question-count">{{ exam?.questions?.length || 0 }} 題</span>
+        <span v-if="exam?.timeLimit" class="time-limit">{{ exam.timeLimit }} 分鐘</span>
+      </p>
     </div>
   </header>
 </template>
 
 <script setup>
-/**
- * ExamHeader Component
- * Displays exam metadata including title, description, question count, and time limit
- */
+import CardPhoto from '@/components/common/CardPhoto.vue'
 
 defineProps({
-  exam: {
-    type: Object,
-    default: null
-  }
+  exam: { type: Object, default: null },
+  // 名稱拆得出類科和科目時，科目當標題、類科和年度當小標
+  title: { type: String, default: '' },
+  label: { type: String, default: '' },
+  photo: { type: String, default: '' }
 })
+defineEmits(['back'])
 </script>
 
 <style scoped>
 .exam-header {
-  background: var(--surface);
-  padding: 24px;
-  border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-  margin-bottom: 24px;
+  position: relative;
   display: flex;
+  flex-direction: column;
   justify-content: space-between;
-  align-items: center;
-}
-
-.exam-title {
-  margin: 0;
-  font-size: 24px;
+  gap: 32px;
+  overflow: hidden;
+  min-height: 260px;
+  padding: 24px 28px 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 90% 0%, color-mix(in srgb, #f0a35a 45%, transparent), transparent 55%),
+    radial-gradient(circle at 0% 100%, color-mix(in srgb, #ee7f9b 40%, transparent), transparent 50%),
+    var(--surface);
   color: var(--text-primary);
 }
 
-.exam-description {
-  color: var(--text-secondary);
-  margin: 8px 0 0 0;
+.exam-header.photo {
+  border-color: transparent;
+  background: #1d2a3a;
+  color: #fff;
 }
 
-.exam-meta span {
-  display: block;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
+.back {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
 }
 
-.header-actions {
-  margin-top: 12px;
+.photo .back {
+  background: rgba(10, 20, 34, 0.5);
+}
+
+.photo .back:hover {
+  background: rgba(10, 20, 34, 0.7);
+}
+
+.back:hover {
+  background: var(--surface);
+}
+
+.exam-info {
+  position: relative;
+}
+
+.exam-info p {
+  margin: 0;
+}
+
+.exam-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.exam-title {
+  margin: 4px 0 10px;
+  color: inherit;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.exam-info .exam-description {
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+
+.exam-meta {
   display: flex;
-  gap: 10px;
+  gap: 16px;
+  font-size: 16px;
 }
 
-/* Tablet breakpoint */
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   .exam-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 20px;
+    min-height: 220px;
+    padding: 16px 20px 20px;
   }
-  
+
   .exam-title {
-    font-size: 22px;
+    font-size: 26px;
   }
-  
-  .exam-description {
-    font-size: 14px;
-  }
-  
-  .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-}
-
-/* Mobile breakpoint */
-@media (max-width: 480px) {
-  .exam-header {
-    padding: 16px;
-    margin-bottom: 16px;
-    border-radius: 8px;
-  }
-  
-  .exam-title {
-    font-size: 20px;
-    line-height: 1.3;
-  }
-  
-  .exam-description {
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  
-  .exam-meta span {
-    font-size: 14px;
-  }
-  
-  .header-actions {
-    gap: 8px;
-  }
-}
-
-/* Touch-friendly targets for mobile */
-@media (max-width: 768px) and (pointer: coarse) {
-  .header-actions button,
-  .header-actions a {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 12px 16px;
-  }
-}
-
-/* High contrast mode support */
-@media (prefers-contrast: high) {
-  .exam-header {
-    border: 2px solid #1f2937;
-  }
-  
-  .exam-title {
-    color: var(--text-primary);
-  }
-}
-
-/* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-  .exam-header {
-    transition: none;
-  }
-}
-
-/* Focus styles */
-.exam-header:focus-within {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 </style>

@@ -2,7 +2,7 @@
   <div 
     class="exam-preloader"
     role="region"
-    aria-label="Exam loading status"
+    aria-label="載入狀態"
   >
     <div 
       v-if="isLoading" 
@@ -14,7 +14,7 @@
       <div 
         class="loading-spinner"
         role="img"
-        aria-label="Loading indicator"
+        aria-label="載入中"
       ></div>
       <p class="loading-text" aria-live="polite">{{ loadingText }}</p>
     </div>
@@ -26,16 +26,16 @@
       aria-live="assertive"
     >
       <div class="error-icon" aria-hidden="true">⚠️</div>
-      <h3 class="error-title" id="error-title">Loading Failed</h3>
+      <h3 class="error-title" id="error-title">載入失敗</h3>
       <p class="error-message" id="error-message">{{ error }}</p>
       <button 
         v-if="onRetry" 
         class="btn btn-primary" 
         @click="onRetry"
-        aria-label="Retry loading exam"
+        aria-label="重新載入"
         aria-describedby="error-message"
       >
-        Retry
+        重新載入
       </button>
     </div>
   </div>

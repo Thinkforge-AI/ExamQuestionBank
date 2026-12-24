@@ -346,7 +346,7 @@ describe('ExamPreviewView Integration Tests', () => {
     })
 
     it('should navigate to next question', async () => {
-      const nextButton = wrapper.find('button[aria-label="Next question"]')
+      const nextButton = wrapper.find('button[aria-label="下一題"]')
       await nextButton.trigger('click')
       
       expect(wrapper.text()).toContain('第 2 / 3 題')
@@ -354,28 +354,28 @@ describe('ExamPreviewView Integration Tests', () => {
 
     it('should navigate to previous question', async () => {
       // Go to question 2
-      const nextButton = wrapper.find('button[aria-label="Next question"]')
+      const nextButton = wrapper.find('button[aria-label="下一題"]')
       await nextButton.trigger('click')
       
       // Go back to question 1
-      const prevButton = wrapper.find('button[aria-label="Previous question"]')
+      const prevButton = wrapper.find('button[aria-label="上一題"]')
       await prevButton.trigger('click')
       
       expect(wrapper.text()).toContain('第 1 / 3 題')
     })
 
     it('should disable previous button on first question', async () => {
-      const prevButton = wrapper.find('button[aria-label="Previous question"]')
+      const prevButton = wrapper.find('button[aria-label="上一題"]')
       expect(prevButton.attributes('disabled')).toBeDefined()
     })
 
-    it('should disable next button on last question', async () => {
-      // Navigate to last question
-      const nextButton = wrapper.find('button[aria-label="Next question"]')
-      await nextButton.trigger('click')
-      await nextButton.trigger('click')
-      
-      expect(nextButton.attributes('disabled')).toBeDefined()
+    it('offers to submit instead of a next question on the last one', async () => {
+      const next = () => wrapper.find('button[aria-label="下一題"]')
+      await next().trigger('click')
+      await next().trigger('click')
+
+      expect(next().exists()).toBe(false)
+      expect(wrapper.find('.quiz-actions .next').text()).toBe('交卷')
     })
   })
 
@@ -403,10 +403,10 @@ describe('ExamPreviewView Integration Tests', () => {
       }
       
       // Navigate to question 2 and back
-      const nextButton = wrapper.find('button[aria-label="Next question"]')
+      const nextButton = wrapper.find('button[aria-label="下一題"]')
       await nextButton.trigger('click')
       
-      const prevButton = wrapper.find('button[aria-label="Previous question"]')
+      const prevButton = wrapper.find('button[aria-label="上一題"]')
       await prevButton.trigger('click')
       
       // Check answer is still selected
@@ -429,7 +429,7 @@ describe('ExamPreviewView Integration Tests', () => {
     })
 
     it('should submit exam when submit button is clicked', async () => {
-      const submitButton = wrapper.find('button[aria-label="Submit exam"]')
+      const submitButton = wrapper.find('button[data-action="submit"]')
       await submitButton.trigger('click')
       await flushPromises()
       
@@ -437,7 +437,7 @@ describe('ExamPreviewView Integration Tests', () => {
     })
 
     it('should show results after submission', async () => {
-      const submitButton = wrapper.find('button[aria-label="Submit exam"]')
+      const submitButton = wrapper.find('button[data-action="submit"]')
       await submitButton.trigger('click')
       await flushPromises()
       
@@ -445,7 +445,7 @@ describe('ExamPreviewView Integration Tests', () => {
     })
 
     it('should display quiz message after submission', async () => {
-      const submitButton = wrapper.find('button[aria-label="Submit exam"]')
+      const submitButton = wrapper.find('button[data-action="submit"]')
       await submitButton.trigger('click')
       await flushPromises()
       
@@ -455,7 +455,7 @@ describe('ExamPreviewView Integration Tests', () => {
     it('should handle submission failure gracefully', async () => {
       examService.saveExamResult.mockRejectedValue(new Error('Server error'))
       
-      const submitButton = wrapper.find('button[aria-label="Submit exam"]')
+      const submitButton = wrapper.find('button[data-action="submit"]')
       await submitButton.trigger('click')
       await flushPromises()
       
@@ -498,7 +498,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await wrapper.find('button[data-mode="mock"]').trigger('click')
       await flushPromises()
       wrapper.vm.userAnswers[0] = 2
-      await wrapper.find('button[aria-label="Next question"]').trigger('click')
+      await wrapper.find('button[aria-label="下一題"]').trigger('click')
 
       const saved = JSON.parse(localStorage.store['exam-attempt:1'])
       expect(saved.answers).toEqual({ 101: 2 })
@@ -580,7 +580,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await flushPromises()
 
       global.confirm = vi.fn(() => true)
-      const submitButton = wrapper.find('button[aria-label="Submit exam"]')
+      const submitButton = wrapper.find('button[data-action="submit"]')
       await submitButton.trigger('click')
       await flushPromises()
 
@@ -700,7 +700,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await flushPromises()
       expect(wrapper.text()).toContain('進度先存在這台裝置')
 
-      await wrapper.find('button[aria-label="Submit exam"]').trigger('click')
+      await wrapper.find('button[data-action="submit"]').trigger('click')
       await flushPromises()
 
       // Back online: the attempt is opened now, so a retried submission can't save twice
@@ -716,7 +716,7 @@ describe('ExamPreviewView Integration Tests', () => {
       expect(examService.startExamAttempt).toHaveBeenCalledWith(1, 'mock')
       expect(JSON.parse(localStorage.store['exam-attempt:1']).attemptId).toBe('att-new')
 
-      await wrapper.find('button[aria-label="Submit exam"]').trigger('click')
+      await wrapper.find('button[data-action="submit"]').trigger('click')
       await flushPromises()
 
       expect(examService.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({ attempt_id: 'att-new' }))
@@ -848,7 +848,7 @@ describe('ExamPreviewView Integration Tests', () => {
       
       await mountComponent()
       
-      const retryButton = wrapper.find('button[aria-label="Retry loading exam"]')
+      const retryButton = wrapper.find('button[aria-label="重新載入"]')
       expect(retryButton.exists()).toBe(true)
     })
 
@@ -859,7 +859,7 @@ describe('ExamPreviewView Integration Tests', () => {
       
       await mountComponent()
       
-      const retryButton = wrapper.find('button[aria-label="Retry loading exam"]')
+      const retryButton = wrapper.find('button[aria-label="重新載入"]')
       if (retryButton.exists()) {
         await retryButton.trigger('click')
         await flushPromises()
@@ -876,7 +876,7 @@ describe('ExamPreviewView Integration Tests', () => {
       const startButton = wrapper.find('button[data-mode="mock"]')
       expect(startButton.exists()).toBe(true)
       
-      const backButton = wrapper.find('button[aria-label="Go back"]')
+      const backButton = wrapper.find('button[aria-label="返回"]')
       expect(backButton.exists()).toBe(true)
     })
 

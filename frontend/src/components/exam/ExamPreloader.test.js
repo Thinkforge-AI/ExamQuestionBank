@@ -28,7 +28,7 @@ describe('ExamPreloader', () => {
     })
 
     expect(wrapper.find('.error-state').exists()).toBe(true)
-    expect(wrapper.find('.error-title').text()).toBe('Loading Failed')
+    expect(wrapper.find('.error-title').text()).toBe('載入失敗')
     expect(wrapper.find('.error-message').text()).toBe('Failed to load exam data')
     expect(wrapper.find('.btn-primary').exists()).toBe(true)
     expect(wrapper.find('.loading-state').exists()).toBe(false)

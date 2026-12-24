@@ -64,21 +64,15 @@ describe('ExamHeader', () => {
     expect(wrapper.find('.time-limit').exists()).toBe(false)
   })
 
-  it('renders actions slot when provided', () => {
-    const exam = {
-      name: 'Test Exam',
-      questions: [{ id: 1 }]
-    }
-
+  it('uses the subject as the title when given, and can go back', async () => {
     const wrapper = mount(ExamHeader, {
-      props: { exam },
-      slots: {
-        actions: '<button class="test-action">Start Exam</button>'
-      }
+      props: { exam: { name: '114年 華語領隊人員-領隊執業法規', questions: [] }, title: '領隊執業法規', label: '華語領隊人員 114 年' }
     })
 
-    expect(wrapper.find('.test-action').exists()).toBe(true)
-    expect(wrapper.find('.test-action').text()).toBe('Start Exam')
+    expect(wrapper.find('.exam-title').text()).toBe('領隊執業法規')
+    expect(wrapper.find('.exam-label').text()).toBe('華語領隊人員 114 年')
+    await wrapper.find('.back').trigger('click')
+    expect(wrapper.emitted('back')).toHaveLength(1)
   })
 
   it('applies responsive design classes', () => {

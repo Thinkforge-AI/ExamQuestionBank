@@ -3,20 +3,19 @@
     class="timer-component" 
     :class="timerClass"
     role="timer"
-    :aria-label="`Time remaining: ${formattedTime}`"
+    :aria-label="`剩餘時間 ${formattedTime}`"
     :aria-live="timerClass === 'danger' ? 'assertive' : 'polite'"
     aria-atomic="true"
   >
-    <span class="timer-label" id="timer-label">Time Remaining:</span>
+    <span class="timer-label" id="timer-label">剩餘時間</span>
     <span 
       class="timer-value" 
       aria-labelledby="timer-label"
-      :aria-description="timerDescription"
     >
       {{ formattedTime }}
     </span>
-    <span class="sr-only" v-if="timerClass === 'warning'">Warning: Less than 5 minutes remaining</span>
-    <span class="sr-only" v-if="timerClass === 'danger'">Critical: Less than 1 minute remaining</span>
+    <span class="sr-only" v-if="timerClass === 'warning'">剩不到 5 分鐘</span>
+    <span class="sr-only" v-if="timerClass === 'danger'">剩不到 1 分鐘</span>
   </div>
 </template>
 
@@ -58,12 +57,6 @@ const timerClass = computed(() => {
   return 'normal'
 })
 
-const timerDescription = computed(() => {
-  if (timeLeft.value <= 60) return 'Critical: Less than 1 minute remaining'
-  if (timeLeft.value <= 300) return 'Warning: Less than 5 minutes remaining'
-  return 'Normal time remaining'
-})
-
 // Emit when the countdown crosses a threshold (not when it starts past one:
 // a resumed exam that is already under 5 minutes shouldn't re-warn).
 watch(timeLeft, (left, before) => {
@@ -77,10 +70,11 @@ defineExpose({ timeLeft })
 
 <style scoped>
 .timer-component {
-  font-weight: bold;
-  font-size: 18px;
-  padding: 8px 16px;
-  border-radius: 6px;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  white-space: nowrap;
   transition: all 0.3s ease;
 }
 
@@ -110,8 +104,8 @@ defineExpose({ timeLeft })
 }
 
 .timer-value {
-  font-family: 'Courier New', monospace;
-  font-size: 20px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Screen reader only class for accessibility */
@@ -155,51 +149,13 @@ defineExpose({ timeLeft })
   }
 }
 
-/* Tablet breakpoint */
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   .timer-component {
-    font-size: 16px;
-    padding: 8px 14px;
-  }
-  
-  .timer-value {
-    font-size: 18px;
-  }
-}
-
-/* Mobile breakpoint */
-@media (max-width: 480px) {
-  .timer-component {
-    font-size: 14px;
     padding: 6px 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
   }
-  
-  .timer-label {
-    margin-right: 0;
-    font-size: 12px;
-  }
-  
-  .timer-value {
-    font-size: 20px;
-  }
-}
 
-/* Extra small screens - compact mode */
-@media (max-width: 360px) {
-  .timer-component {
-    padding: 4px 10px;
-  }
-  
   .timer-label {
     display: none;
-  }
-  
-  .timer-value {
-    font-size: 18px;
   }
 }
 </style>

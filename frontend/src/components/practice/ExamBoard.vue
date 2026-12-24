@@ -109,29 +109,17 @@
 </template>
 
 <script setup>
-import { computed, h, reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { EffectCards } from 'swiper/modules'
-import leader1 from '@/assets/exam-cards/leader-1.webp'
-import leader2 from '@/assets/exam-cards/leader-2.webp'
-import leader3 from '@/assets/exam-cards/leader-3.webp'
-import guide1 from '@/assets/exam-cards/guide-1.webp'
-import guide2 from '@/assets/exam-cards/guide-2.webp'
-import guide3 from '@/assets/exam-cards/guide-3.webp'
+import CardPhoto from '@/components/common/CardPhoto.vue'
+import { examPhoto, parseExamName } from '@/lib/examName'
 import 'swiper/css'
 import 'swiper/css/effect-cards'
 
 // 跟快閃卡同一種翻法
 const CARDS_EFFECT = { perSlideOffset: 8, perSlideRotate: 2, rotate: true, slideShadows: false }
 const OTHER = '其他考卷'
-
-// 卡片背景照片，每個年度輪流用一張。都來自 Pexels，可免費使用、不需標註（https://www.pexels.com/license/）：
-// leader: 3939833、1547726、12720523；guide: 2873649（九份）、18477444（台北）、5656454（日月潭文武廟）
-// 沒有對應照片的類科用漸層色塊
-const PHOTOS = [
-  { match: /領隊/, photos: [leader1, leader2, leader3] },
-  { match: /導遊/, photos: [guide1, guide2, guide3] }
-]
 
 const props = defineProps({
   exams: { type: Array, required: true },
@@ -142,9 +130,6 @@ const props = defineProps({
   year: { type: Number, default: 0 }
 })
 const emit = defineEmits(['open', 'select', 'create'])
-
-// 同一張照片疊兩層：底下清楚的，上面模糊的只蓋住有字的那一側
-const CardPhoto = ({ src }) => ['', 'blurred'].map((name) => h('img', { src, class: name, alt: '', draggable: false }))
 
 const swipers = {}
 const shown = reactive({}) // 每一疊翻到第幾張
@@ -174,15 +159,9 @@ const statusOf = (exam) => {
 
 const mine = computed(() => new Map(props.myExams.map((exam) => [exam.id, exam])))
 
-// 年度、類科和科目都寫在名稱裡，例如「114年 華語領隊人員-觀光資源概要」
 const parseName = (name) => {
-  const [, year, category, subject] = name.match(/^\s*(\d{2,3})\s*年\s*(.+?)\s*[-－]\s*(.+)$/) || []
-  return category ? { year: Number(year), category, title: subject } : { year: 0, category: OTHER, title: name }
-}
-
-const photoOf = (category, index = 0) => {
-  const photos = PHOTOS.find(({ match }) => match.test(category))?.photos
-  return photos?.[index % photos.length]
+  const parsed = parseExamName(name)
+  return { ...parsed, category: parsed.category || OTHER }
 }
 
 const toRow = (exam) => ({
@@ -207,9 +186,9 @@ const decks = computed(() => {
     .sort(([a], [b]) => (a === OTHER) - (b === OTHER) || a.localeCompare(b, 'zh-Hant'))
     .map(([title, cards]) => ({
       title,
-      cards: [...cards].sort(([a], [b]) => b - a).map(([year, exams], index) => ({
+      cards: [...cards].sort(([a], [b]) => b - a).map(([year, exams]) => ({
         year,
-        photo: photoOf(title, index),
+        photo: examPhoto(title, year),
         done: exams.filter((exam) => exam.progress && !exam.open).length,
         exams: exams.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'))
       }))
@@ -229,12 +208,11 @@ const unfinished = computed(() => {
       const { name, publish } = { ...exam, ...names.get(exam.id) }
       const own = publish === false
       const { year, category, title } = parseName(name)
-      const cards = decks.value.find((item) => item.title === category)?.cards || []
       return {
         id: exam.id,
         title: own ? name : title,
         label: own ? '自訂' : [category, year && `${year} 年`].filter(Boolean).join(' '),
-        photo: own ? undefined : cards.find((card) => card.year === year)?.photo,
+        photo: own ? undefined : examPhoto(category, year),
         mode: exam.open_attempt.mode === 'practice' ? '練習' : '模擬考',
         done: exam.open_attempt.answered_count,
         total: exam.open_attempt.question_count
@@ -406,45 +384,16 @@ h2 {
   background: currentColor;
 }
 
-/* 有照片的卡片：右上清楚，往左下有字的地方漸漸模糊變暗 */
+/* 有照片的卡片，照片見 CardPhoto */
 .card.photo {
   border-color: transparent;
   background: #1d2a3a;
   color: #fff;
 }
 
-.card.photo::before {
-  display: none;
-}
-
+.card.photo::before,
 .card.photo::after {
-  inset: 0;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background: linear-gradient(to top right, rgba(10, 20, 34, 0.82), rgba(10, 20, 34, 0.4) 50%, rgba(10, 20, 34, 0.05));
-  filter: none;
-  opacity: 1;
-}
-
-.card.photo:hover::after {
-  opacity: 0.88;
-}
-
-.card :deep(img) {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.card :deep(img.blurred) {
-  filter: blur(9px);
-  transform: scale(1.08);
-  -webkit-mask-image: linear-gradient(to top right, #000 45%, transparent 78%);
-  mask-image: linear-gradient(to top right, #000 45%, transparent 78%);
+  display: none;
 }
 
 .card.photo .badge {

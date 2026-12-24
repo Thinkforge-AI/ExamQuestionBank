@@ -2,7 +2,7 @@
   <div 
     class="progress-tracker"
     role="region"
-    aria-label="Exam progress"
+    aria-label="作答進度"
   >
     <div class="progress-info">
       <span 
@@ -10,7 +10,7 @@
         id="progress-text"
         aria-live="polite"
       >
-        進度：{{ answeredCount }} / {{ totalQuestions }} 題
+        已作答 {{ answeredCount }} / {{ totalQuestions }} 題
       </span>
       <span 
         class="progress-percentage"
@@ -25,7 +25,7 @@
       :aria-valuenow="Math.round(progressPercentage)"
       aria-valuemin="0"
       aria-valuemax="100"
-      :aria-label="`Exam progress: ${answeredCount} of ${totalQuestions} questions answered, ${Math.round(progressPercentage)}% complete`"
+      aria-label="作答進度"
       aria-describedby="progress-text"
     >
       <div 
@@ -34,9 +34,6 @@
         aria-hidden="true"
       ></div>
     </div>
-    <span class="sr-only" aria-live="polite">
-      {{ answeredCount }} of {{ totalQuestions }} questions answered
-    </span>
   </div>
 </template>
 
@@ -69,11 +66,7 @@ const progressPercentage = computed(() => {
 
 <style scoped>
 .progress-tracker {
-  background: var(--surface);
-  padding: 16px;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .progress-info {
@@ -108,19 +101,6 @@ const progressPercentage = computed(() => {
   transition: width 0.3s ease;
 }
 
-/* Screen reader only class */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* Focus styles for accessibility */
 .progress-tracker:focus-within {
   outline: 2px solid var(--primary);
@@ -145,14 +125,4 @@ const progressPercentage = computed(() => {
   }
 }
 
-/* Mobile responsive */
-@media (max-width: 768px) {
-  .progress-tracker {
-    padding: 12px;
-  }
-  
-  .progress-text {
-    font-size: 14px;
-  }
-}
 </style>

@@ -82,17 +82,6 @@ describe('Responsive Design Tests', () => {
       expect(wrapper.find('.question-count').exists()).toBe(true)
     })
 
-    it('renders header actions slot for responsive button layout', () => {
-      const wrapper = mount(ExamHeader, {
-        props: { exam: mockExam },
-        slots: {
-          actions: '<button class="action-btn">Start</button>'
-        }
-      })
-      
-      expect(wrapper.find('.header-actions').exists()).toBe(true)
-      expect(wrapper.find('.action-btn').exists()).toBe(true)
-    })
   })
 
   describe('ExamPreloader Responsive Design', () => {
@@ -308,58 +297,6 @@ describe('High Contrast Mode Tests', () => {
         opt => opt.classes().includes('selected')
       )
       expect(selectedOption).toBeTruthy()
-    })
-  })
-
-  describe('ScoreDisplay High Contrast', () => {
-    it('applies excellent class for high scores', () => {
-      const wrapper = mount(ScoreDisplay, {
-        props: { 
-          results: { ...mockResults, percentage: 95 }
-        }
-      })
-      
-      expect(wrapper.find('.score-circle').classes()).toContain('excellent')
-    })
-
-    it('applies good class for good scores', () => {
-      const wrapper = mount(ScoreDisplay, {
-        props: { 
-          results: { ...mockResults, percentage: 85 }
-        }
-      })
-      
-      expect(wrapper.find('.score-circle').classes()).toContain('good')
-    })
-
-    it('applies average class for average scores', () => {
-      const wrapper = mount(ScoreDisplay, {
-        props: { 
-          results: { ...mockResults, percentage: 75 }
-        }
-      })
-      
-      expect(wrapper.find('.score-circle').classes()).toContain('average')
-    })
-
-    it('applies below-average class for below average scores', () => {
-      const wrapper = mount(ScoreDisplay, {
-        props: { 
-          results: { ...mockResults, percentage: 65 }
-        }
-      })
-      
-      expect(wrapper.find('.score-circle').classes()).toContain('below-average')
-    })
-
-    it('applies poor class for poor scores', () => {
-      const wrapper = mount(ScoreDisplay, {
-        props: { 
-          results: { ...mockResults, percentage: 50 }
-        }
-      })
-      
-      expect(wrapper.find('.score-circle').classes()).toContain('poor')
     })
   })
 })

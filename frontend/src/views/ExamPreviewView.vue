@@ -11,7 +11,7 @@
       <ExamPreloader
         v-if="isLoading && !exam"
         :is-loading="true"
-        loading-text="Loading exam..."
+        loading-text="載入考卷中…"
         :on-retry="handleRetry"
       />
 
@@ -26,8 +26,8 @@
       <!-- Exam Content -->
       <div v-else-if="exam" class="exam-preview">
         <!-- Exam Header (Preview Mode) -->
-        <template v-if="!isQuizActive && !showResults">
-          <ExamHeader :exam="normalizedExam" />
+        <div v-if="!isQuizActive && !showResults" class="start">
+          <ExamHeader :exam="normalizedExam" v-bind="headerText" @back="goBack" />
           <div class="modes">
             <button
               v-for="item in modeChoices"
@@ -46,10 +46,10 @@
               <i class="bi bi-arrow-right mode-go" aria-hidden="true"></i>
             </button>
           </div>
-        </template>
+        </div>
 
         <!-- Quiz Message -->
-        <div v-if="quizMessage" class="quiz-message" role="alert" aria-live="polite">
+        <div v-if="quizMessage" class="quiz-message" :class="{ narrow: !isQuizActive }" role="alert" aria-live="polite">
           {{ quizMessage }}
         </div>
 
@@ -58,7 +58,7 @@
           v-if="isQuizActive"
           class="testing-interface"
           role="main"
-          aria-label="Exam testing interface"
+          :aria-label="MODE_NAMES[mode]"
           @keydown="handleKeyboardNavigation"
         >
           <div class="testing-header">
@@ -67,11 +67,11 @@
               <span>第 {{ currentQuestionIndex + 1 }} / {{ totalQuestions }} 題</span>
               <span v-if="lastSavedAt && syncState === 'local'" class="save-status" aria-live="polite">
                 <i class="bi bi-cloud-slash" aria-hidden="true"></i>
-                進度先存在這台裝置，連上網路後會同步
+                <span>進度先存在這台裝置，連上網路後會同步</span>
               </span>
               <span v-else-if="lastSavedAt" class="save-status" aria-live="polite">
                 <i class="bi bi-cloud-check" aria-hidden="true"></i>
-                進度已自動儲存
+                <span>進度已自動儲存</span>
               </span>
             </div>
             <TimerComponent
@@ -82,23 +82,12 @@
               @time-critical="handleTimeCritical"
               @time-expired="handleTimeExpired"
             />
+            <button type="button" class="btn btn-outline submit" data-action="submit" @click="handleSubmitExam">
+              {{ submitLabel }}
+            </button>
           </div>
 
           <div class="testing-content">
-            <div class="testing-sidebar">
-              <QuestionNavigator
-                :questions="normalizedQuestions"
-                :current-index="currentQuestionIndex"
-                :answered-questions="answeredQuestionsSet"
-                :flagged-questions="flaggedQuestions"
-                @navigate-to="navigateToQuestion"
-              />
-              <ProgressTracker
-                :answered-questions="answeredQuestionsSet"
-                :total-questions="totalQuestions"
-              />
-            </div>
-
             <div class="testing-main">
               <QuestionDisplay
                 v-if="currentQuestion"
@@ -109,99 +98,65 @@
                 @select-answer="selectAnswer"
               />
 
-              <div class="quiz-actions" role="group" aria-label="Question navigation actions">
-                <button
-                  class="btn"
-                  @click="prevQuestion"
-                  :disabled="currentQuestionIndex === 0"
-                  aria-label="Previous question"
-                >
-                  上一題
+              <!-- 手機和平板固定在畫面底部 -->
+              <div class="quiz-actions" role="group" aria-label="換題">
+                <button type="button" class="btn btn-outline" aria-label="上一題" :disabled="currentQuestionIndex === 0" @click="prevQuestion">
+                  <i class="bi bi-chevron-left" aria-hidden="true"></i><span class="wide">上一題</span>
+                </button>
+                <button type="button" class="btn btn-outline open-sheet" aria-haspopup="dialog" :aria-expanded="sheetOpen" @click="sheetOpen = true">
+                  <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>已作答 {{ answeredQuestionsSet.size }} / {{ totalQuestions }}
                 </button>
                 <button
-                  class="btn"
+                  type="button"
+                  class="btn btn-outline"
                   :class="{ 'btn-flagged': isCurrentQuestionFlagged }"
+                  :aria-label="isCurrentQuestionFlagged ? '取消標記' : '標記這題'"
+                  :aria-pressed="isCurrentQuestionFlagged"
                   @click="toggleFlag"
-                  aria-label="Flag question for review"
                 >
-                  <i class="bi" :class="isCurrentQuestionFlagged ? 'bi-flag-fill' : 'bi-flag'"></i>
-                  {{ isCurrentQuestionFlagged ? '取消標記' : '標記' }}
+                  <i class="bi" :class="isCurrentQuestionFlagged ? 'bi-flag-fill' : 'bi-flag'" aria-hidden="true"></i>
+                  <span class="wide">{{ isCurrentQuestionFlagged ? '取消標記' : '標記' }}</span>
                 </button>
-                <button
-                  class="btn"
-                  @click="nextQuestion"
-                  :disabled="currentQuestionIndex === totalQuestions - 1"
-                  aria-label="Next question"
-                >
-                  下一題
+                <button v-if="currentQuestionIndex < totalQuestions - 1" type="button" class="btn btn-primary next" aria-label="下一題" @click="nextQuestion">
+                  下一題<i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </button>
-                <button
-                  class="btn btn-secondary"
-                  @click="handleSubmitExam"
-                  aria-label="Submit exam"
-                >
-                  {{ mode === 'practice' ? '結束練習' : '交卷' }}
-                </button>
+                <button v-else type="button" class="btn btn-primary next" @click="handleSubmitExam">{{ submitLabel }}</button>
               </div>
             </div>
+
+            <!-- 電腦在右側，手機和平板從底部拉出來 -->
+            <div v-if="sheetOpen" class="sheet-backdrop" @click="sheetOpen = false"></div>
+            <aside class="testing-sidebar" :class="{ open: sheetOpen }" @keydown.esc="sheetOpen = false">
+              <button type="button" class="sheet-close" aria-label="關閉" @click="sheetOpen = false">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+              <ProgressTracker
+                :answered-questions="answeredQuestionsSet"
+                :total-questions="totalQuestions"
+              />
+              <QuestionNavigator
+                :questions="normalizedQuestions"
+                :current-index="currentQuestionIndex"
+                :answered-questions="answeredQuestionsSet"
+                :flagged-questions="flaggedQuestions"
+                :right-questions="mode === 'practice' ? rightQuestionsSet : null"
+                @navigate-to="goToQuestion"
+              />
+            </aside>
           </div>
         </section>
 
         <!-- Results Panel -->
-        <section
-          v-if="showResults && examResults"
-          class="results-panel"
-          role="main"
-          aria-label="Exam results"
-        >
-          <ScoreDisplay
-            :results="normalizedResults"
-            :exam-name="exam.name"
-            :show-metadata="true"
-          />
-
-          <ResultsBreakdown
-            :results="normalizedResults"
-            :show-explanations="showExplanations"
-            :show-actions="true"
-            @toggle-explanations="toggleExplanations"
-            @review-incorrect="reviewIncorrectQuestions"
-          />
-
-          <ResultsActions
-            :results="normalizedResults"
-            :exam-name="exam.name"
-            @retake-exam="handleRetakeExam"
-            @return-to-list="goBack"
-            @questions-bookmarked="handleQuestionsBookmarked"
-            @flashcards-created="handleFlashcardsCreated"
-          />
+        <section v-if="showResults && examResults" class="results-panel" role="main" aria-label="成績">
+          <ScoreDisplay :results="normalizedResults" :title="mode === 'practice' ? '練習結果' : '模擬考成績'" :exam-name="exam.name">
+            <ResultsActions
+              :wrong-question-ids="normalizedResults.wrongQuestionIds"
+              @retake-exam="handleRetakeExam"
+              @return-to-list="goBack"
+            />
+          </ScoreDisplay>
+          <ResultsBreakdown :results="normalizedResults" />
         </section>
-
-        <!-- Question List (Preview Mode) -->
-        <div v-if="!isQuizActive && !showResults" class="question-list">
-          <article
-            v-for="question in exam.exam_questions"
-            :key="question.id"
-            class="question-card"
-            tabindex="0"
-          >
-            <header>
-              <span class="order">第 {{ question.order }} 題</span>
-              <span class="points" v-if="question.points">{{ question.points }} 分</span>
-            </header>
-            <p class="content">{{ question.question_content }}</p>
-            <div class="question-meta">
-              <span>{{ question.question_subject || '未分類' }}</span>
-              <span>{{ question.question_category || '未分類' }}</span>
-            </div>
-          </article>
-        </div>
-
-        <!-- Footer Actions (Preview Mode) -->
-        <footer v-if="!isQuizActive && !showResults" class="actions">
-          <button class="btn" @click="goBack" aria-label="Go back">返回</button>
-        </footer>
       </div>
 
       <!-- Empty State -->
@@ -336,6 +291,7 @@ import examService from '@/services/examService'
 import { useExamClock } from '@/composables/useExamClock'
 import { loadAttempt, saveAttempt, clearAttempt, fromServerAttempt, toServerProgress } from '@/lib/examAttemptStorage'
 import { formatWhen, formatSecondsLeft } from '@/lib/attemptFormat'
+import { examPhoto, parseExamName } from '@/lib/examName'
 
 // Import components
 import ExamHeader from '@/components/exam/ExamHeader.vue'
@@ -371,12 +327,12 @@ const questionDetails = ref({})
 const showResults = ref(false)
 const examResults = ref(null)
 const isLoading = ref(false)
-const showExplanations = ref(false)
 const showNavigationWarning = ref(false)
 const errorBoundaryRef = ref(null)
 const showSubmissionError = ref(false)
 const submissionErrorMessage = ref('')
 const flaggedQuestions = ref(new Set())
+const sheetOpen = ref(false) // 手機的題號面板
 
 // Unfinished attempt saved for this exam (see examAttemptStorage), and the resume prompt
 const savedAttempt = ref(null)
@@ -445,8 +401,21 @@ const answeredQuestionsSet = computed(() => {
   return new Set(Object.keys(userAnswers.value).map(Number))
 })
 
+// Positions answered correctly, shown in the navigator while practising
+const rightQuestionsSet = computed(() => new Set([...answeredQuestionsSet.value].filter((index) =>
+  questionDetails.value[questionIds.value[index]]?.options.some((opt) => opt.is_correct && opt.id === userAnswers.value[index])
+)))
+
+const submitLabel = computed(() => (mode.value === 'practice' ? '結束練習' : '交卷'))
+
 const isCurrentQuestionFlagged = computed(() => {
   return flaggedQuestions.value.has(currentQuestionIndex.value)
+})
+
+// 名稱拆得出類科和科目的，科目當標題，配那個類科的照片
+const headerText = computed(() => {
+  const { year, category, title } = parseExamName(exam.value?.name)
+  return category ? { title, label: `${category} ${year} 年`, photo: examPhoto(category, year) } : {}
 })
 
 const modeChoices = computed(() => {
@@ -733,26 +702,18 @@ const selectAnswer = (optionId) => {
   persistExamState()
 }
 
-const navigateToQuestion = (index) => {
-  if (index >= 0 && index < totalQuestions.value) {
-    currentQuestionIndex.value = index
-    persistExamState()
-  }
-}
-
-const nextQuestion = () => {
-  if (!exam.value) return
-  currentQuestionIndex.value = Math.min(
-    currentQuestionIndex.value + 1,
-    totalQuestions.value - 1
-  )
+const goToQuestion = (index) => {
+  sheetOpen.value = false
+  if (index < 0 || index >= totalQuestions.value || index === currentQuestionIndex.value) return
+  currentQuestionIndex.value = index
+  quizMessage.value = ''
+  // The next question starts at the top, also when the last one was scrolled down
+  window.scrollTo({ top: 0, behavior: 'instant' })
   persistExamState()
 }
 
-const prevQuestion = () => {
-  currentQuestionIndex.value = Math.max(currentQuestionIndex.value - 1, 0)
-  persistExamState()
-}
+const nextQuestion = () => goToQuestion(currentQuestionIndex.value + 1)
+const prevQuestion = () => goToQuestion(currentQuestionIndex.value - 1)
 
 const toggleFlag = () => {
   const index = currentQuestionIndex.value
@@ -779,6 +740,7 @@ const submitExam = async (autoSubmit = false) => {
   const isPractice = mode.value === 'practice'
   pauseClock()
   isQuizActive.value = false
+  sheetOpen.value = false
   // Graded from here on: no longer an unfinished attempt, even if saving the result fails.
   // The server closes it together with saving the result (save_exam_result + attempt id).
   clearTimeout(serverSaveTimer)
@@ -801,6 +763,7 @@ const submitExam = async (autoSubmit = false) => {
     if (!questionData) {
       results.push({
         questionId: qId,
+        number: index + 1,
         question: eq.question_content,
         isCorrect: false,
         userAnswer: null,
@@ -824,9 +787,10 @@ const submitExam = async (autoSubmit = false) => {
     
     results.push({
       questionId: qId,
+      number: index + 1,
       question: eq.question_content,
       isCorrect,
-      userAnswer: userOption?.content || '未作答',
+      userAnswer: userOption?.content || null,
       correctAnswer: correctOptions.map(opt => opt.content).join('、') || '無正確答案'
     })
   })
@@ -935,28 +899,6 @@ const handleRetakeExam = () => {
 
 const goBack = () => {
   router.back()
-}
-
-const handleQuestionsBookmarked = ({ questionIds, count }) => {
-  console.log(`Bookmarked ${count} questions:`, questionIds)
-}
-
-const handleFlashcardsCreated = ({ flashcards, count }) => {
-  console.log(`Created ${count} flashcards:`, flashcards)
-}
-
-const toggleExplanations = () => {
-  showExplanations.value = !showExplanations.value
-}
-
-const reviewIncorrectQuestions = () => {
-  // Navigate to first incorrect question in results
-  const firstIncorrect = examResults.value?.details?.findIndex(d => !d.isCorrect)
-  if (firstIncorrect !== undefined && firstIncorrect >= 0) {
-    // Scroll to that question in the breakdown
-    const element = document.querySelector(`[data-question-index="${firstIncorrect}"]`)
-    element?.scrollIntoView({ behavior: 'smooth' })
-  }
 }
 
 // Keyboard navigation
@@ -1208,20 +1150,32 @@ defineExpose({
   padding: 24px;
 }
 
+.start {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
 .quiz-message {
-  margin: 16px 0;
-  background: var(--warning-soft);
-  color: var(--warning);
+  margin: 0 0 16px;
   padding: 12px 16px;
-  border-radius: 8px;
-  font-weight: 500;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.quiz-message.narrow {
+  max-width: 880px;
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .modes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
-  margin-bottom: 24px;
 }
 
 .mode {
@@ -1273,150 +1227,106 @@ defineExpose({
 }
 
 /* Testing Interface */
-.testing-interface {
-  background: var(--surface);
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  overflow: hidden;
-}
-
 .testing-header {
+  position: sticky;
+  z-index: 5;
+  top: var(--header-height, 64px);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 16px 24px;
+  gap: 12px;
+  margin-top: -24px;
+  padding: 14px 0;
   background: var(--bg-page);
-  border-bottom: 1px solid var(--border);
 }
 
 .testing-info {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 15px;
 }
 
 .testing-info strong {
   color: var(--text-primary);
-  font-size: 16px;
+  font-size: 20px;
 }
 
-.testing-info span {
-  color: var(--text-secondary);
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .testing-content {
   display: grid;
-  grid-template-columns: 280px 1fr;
-  min-height: 500px;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  align-items: start;
+  gap: 20px;
 }
 
 .testing-sidebar {
-  padding: 16px;
-  background: var(--bg-page);
-  border-right: 1px solid var(--border);
-}
-
-.testing-main {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
+  position: sticky;
+  top: calc(var(--header-height, 64px) + 76px);
+  overflow-y: auto;
+  max-height: calc(100vh - var(--header-height, 64px) - 100px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
 }
 
 .quiz-actions {
   display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: auto;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
+  gap: 10px;
+}
+
+.quiz-actions .next {
+  min-width: 140px;
+  margin-left: auto;
+}
+
+.btn.open-sheet,
+.sheet-close,
+.sheet-backdrop {
+  display: none;
 }
 
 /* Results Panel */
 .results-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-/* Question List (Preview Mode) */
-.question-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.question-card {
-  background: var(--surface);
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
-  transition: box-shadow 0.2s;
-}
-
-.question-card:hover {
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-
-.question-card:focus {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.question-card header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  color: var(--text-secondary);
-}
-
-.question-card .order {
-  font-weight: 600;
-}
-
-.question-card .points {
-  color: var(--primary-text);
-  font-weight: 500;
-}
-
-.question-card .content {
-  color: var(--text-primary);
-  line-height: 1.6;
-  margin: 0 0 12px 0;
-}
-
-.question-meta {
-  display: flex;
-  gap: 12px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-/* Footer Actions */
-.actions {
-  margin-top: 32px;
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
+  display: grid;
+  gap: 28px;
+  max-width: 880px;
+  margin: 0 auto;
 }
 
 /* Buttons */
 .btn {
-  padding: 10px 18px;
-  border-radius: 6px;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  font-weight: 500;
-  transition: all 0.2s;
-  font-size: 14px;
 }
 
 .btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  opacity: 0.45;
+  cursor: default;
 }
 
-.btn:focus {
+.btn:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -1430,27 +1340,21 @@ defineExpose({
   background: var(--primary-hover);
 }
 
-.btn-secondary {
-  background: #6b7280;
-  color: white;
+.btn-secondary,
+.btn-outline {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--primary-text);
 }
 
-.btn-secondary:hover:not(:disabled) {
-  background: #4b5563;
+.btn-secondary:hover:not(:disabled),
+.btn-outline:hover:not(:disabled) {
+  background: var(--primary-soft);
 }
 
 .btn-flagged {
-  background: var(--warning-soft);
-  color: #ea580c;
-  border: 1px solid #f97316;
-}
-
-.btn-flagged:hover:not(:disabled) {
-  background: var(--warning-soft);
-}
-
-.btn i {
-  margin-right: 4px;
+  border-color: #f97316;
+  color: var(--warning);
 }
 
 /* Empty State */
@@ -1509,14 +1413,6 @@ defineExpose({
 
 .btn-link:hover:not(:disabled) {
   color: var(--text-primary);
-}
-
-.save-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--text-muted);
 }
 
 /* Resume Prompt */
@@ -1600,117 +1496,107 @@ defineExpose({
   margin-bottom: 16px;
 }
 
-/* Responsive Design */
+/* 手機和平板：題目在最上面，換題的按鈕固定在底部，題號從底部拉出來 */
 @media (max-width: 1024px) {
   .testing-content {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-  
-  .testing-sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
+
+  .testing-interface {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
-  
-  .testing-sidebar > * {
+
+  .quiz-actions {
+    position: fixed;
+    z-index: 900;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .btn.open-sheet {
+    display: inline-flex;
     flex: 1;
-    min-width: 200px;
+  }
+
+  .quiz-actions .next {
+    margin-left: 0;
+  }
+
+  .testing-sidebar {
+    position: fixed;
+    z-index: 902;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: none;
+    max-height: 75vh;
+    padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .testing-sidebar.open,
+  .sheet-backdrop {
+    display: block;
+  }
+
+  .sheet-backdrop {
+    position: fixed;
+    z-index: 901;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .sheet-close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -10px -10px 0 auto;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-size: 18px;
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   .exam-preview {
     padding: 16px;
   }
-  
+
   .testing-header {
-    flex-direction: column;
-    gap: 12px;
-    align-items: flex-start;
-    padding: 12px 16px;
+    gap: 8px;
+    margin-top: -16px;
+    padding: 10px 0;
   }
-  
-  .testing-main {
-    padding: 16px;
-  }
-  
-  .quiz-actions {
-    flex-wrap: wrap;
-  }
-  
-  .quiz-actions .btn {
-    flex: 1;
-    min-width: 100px;
-  }
-  
-  .question-card {
-    padding: 16px;
-  }
-}
 
-@media (max-width: 480px) {
-  .exam-preview {
-    padding: 12px;
+  .testing-info strong {
+    font-size: 17px;
   }
-  
-  .testing-sidebar {
-    flex-direction: column;
+
+  .save-status span,
+  .quiz-actions .wide {
+    display: none;
   }
-  
-  .testing-sidebar > * {
-    min-width: 100%;
+
+  .quiz-actions .btn,
+  .submit {
+    padding: 0 14px;
   }
-  
-  .quiz-actions {
-    flex-direction: column;
+
+  .quiz-actions .next {
+    min-width: 104px;
   }
-  
-  .quiz-actions .btn {
-    width: 100%;
-  }
-  
+
   .modal-content {
     padding: 20px;
   }
-  
-  .modal-actions {
-    flex-direction: column;
-  }
-  
-  .modal-actions .btn {
-    width: 100%;
-  }
-}
-
-/* High Contrast Mode */
-@media (prefers-contrast: high) {
-  .testing-interface {
-    border: 2px solid #1f2937;
-  }
-  
-  .question-card {
-    border: 2px solid #1f2937;
-  }
-  
-  .quiz-message {
-    border: 2px solid #92400e;
-  }
-}
-
-/* Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-  .btn,
-  .question-card {
-    transition: none;
-  }
-}
-
-/* Focus Visible */
-.btn:focus-visible,
-.question-card:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 </style>

@@ -94,12 +94,11 @@ const handleOptionSelect = (optionId) => {
 
 <style scoped>
 .question-display {
+  margin-bottom: 20px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
   background: var(--surface);
-  padding: 24px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  margin-bottom: 24px;
-  max-width: 100%;
 }
 
 .question-header {
@@ -249,10 +248,9 @@ const handleOptionSelect = (optionId) => {
   }
   
   .question-header {
-    flex-direction: column;
-    align-items: flex-start;
     gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
   }
   
   .question-text {
