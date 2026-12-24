@@ -11,6 +11,17 @@ export const bank = reactive({
   loaded: false,
   error: null,
   papers: computed(() => groupPapers(bank.questions)),
+  // 有題目的標籤，題數多的在前面
+  tags: computed(() => {
+    const found = new Map()
+    for (const q of bank.questions) {
+      for (const t of q.tags) {
+        if (!found.has(t.id)) found.set(t.id, { ...t, count: 0 })
+        found.get(t.id).count++
+      }
+    }
+    return [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-TW'))
+  }),
   byId: computed(() => new Map(bank.questions.map(q => [q.id, q])))
 })
 

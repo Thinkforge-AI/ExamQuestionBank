@@ -10,7 +10,8 @@ const router = useRouter()
 const menu = ref(null)
 
 const tabs = [
-  { to: '/', label: '考卷' },
+  { to: '/', label: '題庫' },
+  { to: '/exams', label: '我的考卷' },
   { to: '/review', label: '複習' },
   { to: '/search', label: '查題' }
 ]
@@ -39,7 +40,7 @@ async function leave() {
         <summary>{{ auth.name }}</summary>
         <div class="sheet panel">
           <p class="small muted">{{ auth.user.email }}</p>
-          <router-link v-if="auth.isAdmin" to="/manage" class="btn">管理題目</router-link>
+          <router-link v-if="auth.isAdmin" to="/manage" class="btn">管理題庫</router-link>
           <button class="btn" @click="leave">登出</button>
         </div>
       </details>
@@ -58,20 +59,21 @@ async function leave() {
 </template>
 
 <style scoped>
-.bar { background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-.inner { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; min-height: 3.75rem; display: flex; align-items: center; gap: 1.75rem; }
-.brand { font-weight: 800; font-size: 1.125rem; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.bar { background: var(--field); color: var(--on-field); position: sticky; top: 0; z-index: 5; }
+.inner { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; min-height: 3.75rem; display: flex; align-items: center; gap: 1.75rem; }
+.brand { font-weight: 800; font-size: 1.25rem; color: var(--accent); text-decoration: none; white-space: nowrap; }
 nav { display: flex; gap: .25rem; align-self: stretch; margin-right: auto; }
-.tab { display: flex; align-items: center; gap: .4rem; padding: 0 .85rem; color: var(--muted); text-decoration: none; border-block: 3px solid transparent; }
-.tab:hover { color: var(--ink); }
-.tab.router-link-exact-active { color: var(--ink); font-weight: 700; border-bottom-color: var(--pencil); }
-.count { font-size: .75rem; line-height: 1.25rem; min-width: 1.25rem; padding: 0 .35rem; text-align: center; border-radius: 4px; background: var(--wrong-soft); color: var(--wrong); font-weight: 700; }
-.login { min-height: 2.4rem; }
+.tab { display: flex; align-items: center; gap: .4rem; padding: 0 .85rem; color: var(--on-field-muted); text-decoration: none; border-block: 3px solid transparent; }
+.tab:hover { color: var(--on-field); }
+.tab.router-link-exact-active { color: var(--on-field); font-weight: 700; border-bottom-color: var(--accent); }
+.count { font-size: .75rem; line-height: 1.25rem; min-width: 1.25rem; padding: 0 .35rem; text-align: center; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.login { min-height: 2.4rem; background: transparent; color: inherit; border-color: var(--field-line); }
+.login:hover { background: var(--field-soft) !important; }
 .account { position: relative; }
 .account summary { cursor: pointer; list-style: none; padding: .5rem 0; font-weight: 600; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account summary::-webkit-details-marker { display: none; }
-.account summary::after { content: ""; display: inline-block; width: .4rem; height: .4rem; margin-left: .5rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
-.panel { position: absolute; right: 0; top: calc(100% + .4rem); width: 15rem; padding: 1rem; display: grid; gap: .6rem; box-shadow: 0 8px 28px rgb(10 12 16 / .16); }
+.account summary::after { content: ""; display: inline-block; width: .4rem; height: .4rem; margin-left: .5rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+.panel { position: absolute; right: 0; top: calc(100% + .4rem); width: 15rem; padding: 1rem; display: grid; gap: .6rem; color: var(--ink); box-shadow: 0 8px 28px rgb(10 12 16 / .16); }
 .panel p { overflow-wrap: anywhere; }
 
 .toast { position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 20; max-width: calc(100vw - 2rem); padding: .7rem 1.1rem; border-radius: var(--radius); background: var(--pencil); color: var(--on-pencil); visibility: hidden; opacity: 0; }
@@ -79,9 +81,9 @@ nav { display: flex; gap: .25rem; align-self: stretch; margin-right: auto; }
 
 @media (max-width: 40rem) {
   .inner { gap: .75rem; }
-  nav { position: fixed; inset: auto 0 0; z-index: 5; margin: 0; gap: 0; background: var(--paper); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  .tab { flex: 1; justify-content: center; min-height: 3.5rem; border-bottom: 0; }
-  .tab.router-link-exact-active { border-top-color: var(--pencil); }
+  nav { position: fixed; inset: auto 0 0; z-index: 5; margin: 0; gap: 0; background: var(--field); padding-bottom: env(safe-area-inset-bottom); }
+  .tab { flex: 1; justify-content: center; padding: 0 .25rem; font-size: .9375rem; white-space: nowrap; min-height: 3.5rem; border-bottom: 0; }
+  .tab.router-link-exact-active { border-top-color: var(--accent); }
   .account, .login { margin-left: auto; }
 }
 </style>

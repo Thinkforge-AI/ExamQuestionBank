@@ -21,6 +21,7 @@ export function toQuestion(row) {
     category: row.category || '',
     subject: row.subject || '',
     source: row.source || '',
+    tags: row.tags || [],
     difficulty: row.difficulty || 'normal'
   }
 }

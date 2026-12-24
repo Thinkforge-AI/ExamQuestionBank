@@ -7,6 +7,7 @@ import { records, loadRecords } from '@/lib/records'
 import { dropSession } from '@/lib/progress'
 import { formatClock } from '@/lib/questions'
 import LoadState from '@/components/LoadState.vue'
+import PageBand from '@/components/PageBand.vue'
 import QuestionRow from '@/components/QuestionRow.vue'
 
 const route = useRoute()
@@ -35,6 +36,7 @@ const day = (iso) => new Date(iso).toLocaleDateString('zh-TW', { year: 'numeric'
 </script>
 
 <template>
+  <PageBand v-if="auth.user" title="複習" about="答錯的、收藏的，還有每次計時考的成績。" />
   <div class="page">
     <div v-if="!auth.user" class="sheet empty">
       <h1>登入後就能複習</h1>
@@ -49,7 +51,6 @@ const day = (iso) => new Date(iso).toLocaleDateString('zh-TW', { year: 'numeric'
       <p v-else-if="!records.loaded" class="empty muted" role="status">載入紀錄中…</p>
       <template v-else>
         <div class="page-head">
-          <h1>複習</h1>
           <div class="chips" role="group" aria-label="複習內容">
             <button v-for="t in tabs" :key="t.id" class="chip num" :aria-pressed="tab === t.id" @click="router.replace({ query: t.id === 'wrong' ? {} : { tab: t.id } })">{{ t.label }}</button>
           </div>

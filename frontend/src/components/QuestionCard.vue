@@ -69,7 +69,7 @@ function note(i) {
 <style scoped>
 .question { display: grid; gap: 1.25rem; }
 .stem { display: flex; gap: .85rem; font-size: 1.125rem; line-height: 1.8; }
-.stem .no { flex: none; font-weight: 700; color: var(--print); min-width: 1.5rem; }
+.stem .no { flex: none; font-size: 1.75rem; line-height: 1.15; font-weight: 800; color: var(--print); min-width: 1.75rem; }
 .stem p { text-wrap: pretty; }
 .stem ul { margin-top: .5rem; display: grid; gap: .2rem; }
 .stem li { display: flex; gap: .4rem; }
@@ -79,7 +79,7 @@ function note(i) {
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: inherit; font: inherit;
 }
 button.option { cursor: pointer; }
-button.option:hover { border-color: var(--line-strong); background: var(--sunken); }
+button.option:hover { border-color: var(--print); }
 /* 答案卡上的格子：長方形，選了就塗滿 */
 .box {
   flex: none; width: 2.25rem; height: 1.5rem; margin-top: .08rem; display: grid; place-items: center; border: 1.5px solid var(--print); border-radius: 3px;
@@ -87,7 +87,7 @@ button.option:hover { border-color: var(--line-strong); background: var(--sunken
 }
 .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .note { flex: none; font-size: .875rem; font-weight: 600; }
-.picked { border-color: var(--pencil); box-shadow: inset 0 0 0 1px var(--pencil); }
+.picked { border-color: var(--print); background: var(--print-soft); box-shadow: inset 0 0 0 1px var(--print); }
 .picked .box { background: var(--pencil); border-color: var(--pencil); color: var(--on-pencil); }
 .right { border-color: var(--right); background: var(--right-soft); }
 .right .box { background: var(--right); border-color: var(--right); color: var(--paper); }

@@ -5,6 +5,7 @@ import { bank, loadBank, addQuestion, questionProblem } from '@/lib/bank'
 import { readPdf, parseQuestions, parseAnswers, needsLook } from '@/lib/pdf'
 import { LETTERS, paperKey } from '@/lib/questions'
 import { notify } from '@/lib/toast'
+import ManageBand from '@/components/ManageBand.vue'
 import QuestionFields from '@/components/QuestionFields.vue'
 import PaperFields from '@/components/PaperFields.vue'
 
@@ -89,8 +90,8 @@ onBeforeRouteLeave(() => !unsaved() || window.confirm('題目還沒存完，確�
 </script>
 
 <template>
+  <ManageBand title="匯入考卷 PDF" />
   <div class="page">
-    <h1>匯入考卷</h1>
     <p class="muted intro">從考選部或觀光署下載同一科的「試題」和「答案」PDF。有更正答案時，請用更正後的版本。</p>
 
     <div class="files">
@@ -130,7 +131,7 @@ onBeforeRouteLeave(() => !unsaved() || window.confirm('題目還沒存完，確�
 </template>
 
 <style scoped>
-.intro { margin: .3rem 0 1.25rem; }
+.intro { margin: 0 0 1.25rem; }
 .files { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-bottom: 1rem; }
 .file { position: relative; padding: 1.1rem 1.25rem; display: grid; border-style: dashed; border-color: var(--line-strong); cursor: pointer; overflow-wrap: anywhere; }
 .file:hover { background: var(--sunken); }

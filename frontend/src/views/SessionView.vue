@@ -4,7 +4,8 @@ import { useRouter } from 'vue-router'
 import { bank, loadBank } from '@/lib/bank'
 import { auth, authReady } from '@/lib/auth'
 import { records, loadRecords, recordAnswer, saveResult } from '@/lib/records'
-import { progress, saveSession, sessionKey } from '@/lib/progress'
+import { exams, loadExams, questionsOf } from '@/lib/exams'
+import { progress, saveSession, sessionKey, markAnswers } from '@/lib/progress'
 import { paperTitle, summarize, grade, shuffle, suggestedMinutes, formatClock, LETTERS } from '@/lib/questions'
 import { notify } from '@/lib/toast'
 import QuestionCard from '@/components/QuestionCard.vue'
@@ -42,10 +43,20 @@ const reviewList = computed(() => questions.value
 
 /** 這組題目的名稱與題號；找不到就是 null */
 async function resolveSet() {
-  if (props.set.startsWith('@mix.')) {
-    const name = props.set.slice(5)
-    const pool = bank.papers.filter(p => p.category === name).flatMap(p => p.questions).filter(q => q.answers.length)
-    return { title: `${name} 隨機 20 題`, ids: shuffle(pool).slice(0, 20).map(q => q.id) }
+  if (props.set === '@mix' || props.set.startsWith('@mix.')) {
+    const name = props.set.slice(5) // 空的就是整個題庫
+    const pool = bank.papers.filter(p => !name || p.category === name).flatMap(p => p.questions).filter(q => q.answers.length)
+    return { title: `${name} 隨機 20 題`.trim(), ids: shuffle(pool).slice(0, 20).map(q => q.id) }
+  }
+  if (props.set.startsWith('@tag.')) {
+    const tag = bank.tags.find(t => t.id === Number(props.set.slice(5)))
+    return tag ? { title: `標籤：${tag.name}`, ids: bank.questions.filter(q => q.tags.some(t => t.id === tag.id)).map(q => q.id) } : null
+  }
+  if (props.set.startsWith('@exam.')) {
+    await loadExams()
+    if (exams.error) throw exams.error
+    const exam = exams.list.find(e => e.id === Number(props.set.slice(6)))
+    return exam ? { title: exam.name, about: exam.description, minutes: exam.time_limit, ids: questionsOf(exam).map(q => q.id) } : null
   }
   if (props.set === '@wrong' || props.set === '@saved') {
     if (auth.user && !records.loaded) await loadRecords()
@@ -70,7 +81,7 @@ async function open() {
     }
     source.value = await resolveSet()
     if (!source.value?.ids.length) { stage.value = 'empty'; return }
-    minutes.value = suggestedMinutes(source.value.ids.length)
+    minutes.value = source.value.minutes ?? suggestedMinutes(source.value.ids.length)
     if (isExam) stage.value = 'intro'
     else start()
   } catch (error) {
@@ -118,6 +129,7 @@ function choose(i) {
   } else {
     if (s.answers[q.id] !== undefined) return
     s.answers[q.id] = i
+    markAnswers([[q.id, grade(q, i)]])
     recordAnswer(q.id, grade(q, i)).catch(() => notify('這題沒有記進錯題本，請檢查網路。'))
   }
   save()
@@ -149,6 +161,7 @@ function toggleFlag() {
 async function finish() {
   confirmBox.value?.close()
   session.value.done = true
+  if (isExam) markAnswers(questions.value.filter(q => session.value.answers[q.id] !== undefined).map(q => [q.id, grade(q, session.value.answers[q.id])]))
   save()
   stage.value = 'done'
   cardOpen.value = false
@@ -160,7 +173,7 @@ async function store() {
   saveState.value = 'saving'
   try {
     const s = session.value
-    await saveResult({ title: s.title, set: s.set, summary: summary.value, seconds: s.elapsed, answers: s.answers })
+    await saveResult({ examId: s.set.startsWith('@exam.') ? Number(s.set.slice(6)) : null, title: s.title, set: s.set, summary: summary.value, seconds: s.elapsed, answers: s.answers })
     saveState.value = 'saved'
   } catch (error) {
     console.error(error)
@@ -210,7 +223,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', persist)
 })
 
-const leave = () => router.push(['@wrong', '@saved'].includes(props.set) ? '/review' : '/')
+const leave = () => router.push(['@wrong', '@saved'].includes(props.set) ? '/review' : window.history.state?.back?.startsWith('/exams') ? '/exams' : '/')
 function jump(i) {
   if (stage.value === 'running') return go(i)
   onlyWrong.value = false
@@ -244,11 +257,12 @@ function jump(i) {
 
     <form v-else-if="stage === 'intro'" class="intro sheet" @submit.prevent="start()">
       <h1>{{ source.title }}</h1>
+      <p v-if="source.about">{{ source.about }}</p>
       <p>共 {{ source.ids.length }} 題。作答時不會顯示對錯，交卷後才看得到答案。</p>
       <label class="field">
         <span>作答時間</span>
         <select v-model.number="minutes" class="input">
-          <option v-for="m in [...new Set([30, 60, 90, 120, suggestedMinutes(source.ids.length)])].sort((a, b) => a - b)" :key="m" :value="m">{{ m }} 分鐘</option>
+          <option v-for="m in [...new Set([30, 60, 90, 120, minutes || 60])].sort((a, b) => a - b)" :key="m" :value="m">{{ m }} 分鐘</option>
           <option :value="0">不限時</option>
         </select>
       </label>
@@ -270,7 +284,10 @@ function jump(i) {
 
       <div v-else class="main">
         <section class="sheet result">
-          <p v-if="isExam" class="score num"><strong>{{ summary.score }}</strong> 分</p>
+          <p v-if="isExam" class="score num">
+            <strong>{{ summary.score }}</strong> 分
+            <svg viewBox="0 0 200 110" preserveAspectRatio="none" aria-hidden="true"><path d="M150 14C105-2 32 6 14 44c-17 37 32 58 86 56 58-2 94-28 88-58-6-27-50-38-104-32" /></svg>
+          </p>
           <h1 v-else>答對 {{ summary.correct }} 題，共 {{ summary.total }} 題</h1>
           <p>
             <template v-if="isExam">答對 {{ summary.correct }} 題，</template>答錯 {{ summary.wrong }} 題<template v-if="summary.blank">，{{ summary.blank }} 題沒寫</template><template v-if="summary.ungraded">，{{ summary.ungraded }} 題沒有標準答案不計分</template>。<template v-if="isExam">用時 {{ formatClock(session.elapsed) }}。</template>
@@ -321,14 +338,18 @@ function jump(i) {
 </template>
 
 <style scoped>
-.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; z-index: 5; background: var(--field); color: var(--on-field); }
+.top .btn:not(.primary) { background: transparent; border-color: var(--field-line); color: inherit; }
+.top .btn.quiet { border-color: transparent; }
+.top .btn:hover:not(:disabled):not(.primary) { background: var(--field-soft); }
+.top .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .inner { max-width: 72rem; margin: 0 auto; padding: .5rem 1.25rem; min-height: 3.75rem; display: flex; align-items: center; gap: .75rem; }
 .inner > .quiet { margin-left: -.75rem; }
 .title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clock { font-size: 1.25rem; font-weight: 700; }
-.clock.low { color: var(--wrong); }
+.clock.low { color: var(--accent); }
 .card-toggle, .close { display: none; }
-.intro { max-width: 30rem; margin: 3rem auto; padding: 1.75rem; display: grid; gap: 1.1rem; }
+.intro { border-top: 5px solid var(--accent); max-width: 30rem; margin: 3rem auto; padding: 1.75rem; display: grid; gap: 1.1rem; }
 .body { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.25rem; align-items: start; }
 .main { display: grid; gap: 1rem; min-width: 0; }
 .main.sheet { padding: 1.75rem; gap: 1.5rem; }
@@ -336,11 +357,15 @@ function jump(i) {
 .actions .next { margin-left: auto; min-width: 7.5rem; }
 .keys { display: none; }
 .side { position: sticky; top: 5.25rem; max-height: calc(100dvh - 6.5rem); overflow: auto; padding: 1rem; display: grid; gap: .75rem; }
+.side { border-top: 5px solid var(--print); }
 .side-head { display: flex; align-items: baseline; justify-content: space-between; }
 .end { color: var(--print); }
 .result { padding: 1.75rem; display: grid; gap: .8rem; }
 .result .row { margin-top: .4rem; }
-.score strong { font-size: 3.5rem; line-height: 1; }
+.score { position: relative; justify-self: start; padding: 1.1rem 2.2rem; color: var(--wrong); font-weight: 700; }
+.score strong { font-size: 4rem; line-height: 1; font-weight: 800; }
+.score svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; }
+.score path { stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .reviewed { padding: 1.5rem; scroll-margin-top: 5rem; }
 
 @media (hover: hover) and (min-width: 60.01rem) { .keys { display: block; } }

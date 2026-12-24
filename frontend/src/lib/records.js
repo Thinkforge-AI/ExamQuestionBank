@@ -70,9 +70,9 @@ export async function toggleSaved(questionId) {
   }
 }
 
-export async function saveResult({ title, set, summary, seconds, answers }) {
+export async function saveResult({ examId = null, title, set, summary, seconds, answers }) {
   await rpc('save_exam_result', {
-    p_exam_id: null,
+    p_exam_id: examId,
     p_exam_name: title,
     p_score: summary.score,
     p_correct_count: summary.correct,

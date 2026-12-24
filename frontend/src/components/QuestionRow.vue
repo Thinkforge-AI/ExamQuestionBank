@@ -12,7 +12,7 @@ const open = ref(false)
     <details @toggle="open = $event.target.open">
       <summary>
         <span class="text">{{ question.content }}</span>
-        <span class="muted small num">{{ [question.year && `${question.year} 年`, question.category, question.subject, note].filter(Boolean).join(' · ') }}</span>
+        <span class="muted small num">{{ [question.year && `${question.year} 年`, question.category, question.subject, note].filter(Boolean).join(' · ') }}<template v-if="question.tags.length">&ensp;<span v-for="t in question.tags" :key="t.id" class="tag">{{ t.name }}</span></template></span>
       </summary>
       <div v-if="open" class="inside">
         <QuestionCard :question="question" reveal locked>
