@@ -576,7 +576,7 @@ const clearSelection = () => {
   emit('update:selected-ids', selectedIds.value)
 }
 
-defineExpose({ selectedIds, clearSelection })
+defineExpose({ selectedIds, clearSelection, toggleCheck })
 </script>
 
 <style scoped>

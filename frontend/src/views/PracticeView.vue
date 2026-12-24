@@ -9,7 +9,7 @@
                     </button>
                     <div>
                         <h1>自訂考卷</h1>
-                        <p>勾選要放進考卷的題目，換篩選或換頁都會保留</p>
+                        <p>點題目加進考卷，換篩選或換頁都會保留</p>
                     </div>
                 </header>
                 <div v-else class="page-top">
@@ -31,32 +31,32 @@
                 </div>
 
                 <!-- 自訂考卷：挑題目。KeepAlive 讓切走再回來時，勾選的題目還在 -->
-                <KeepAlive>
-                    <QuestionList v-if="isBuilding" ref="questionListRef" mode="practice" click-to-select
-                        :show-header="false" :show-mode-toggle="false" :tags="tagOptions" :facets="facets"
-                        :search-results="questionsForList" :search-loading="isSearching"
-                        :total-search-count="searchTotalCount" :external-filters="searchFilters"
-                        :search-page="searchPage" :search-page-size-value="searchPageSize"
-                        @search-questions="handleQuestionListSearch" @load-tags="loadTags"
-                        @update:selected-ids="handleSelectedIdsChange">
-                        <template #toolbar-buttons>
-                            <button class="toolbar-btn" title="加入現有考卷" aria-label="加入現有考卷" @click="openAddToExamModal">
-                                <i class="bi bi-file-earmark-plus" aria-hidden="true"></i> <span>加入現有考卷</span>
-                            </button>
-                            <button class="toolbar-btn toolbar-btn-main" @click="openCreateExam">
-                                <i class="bi bi-check2" aria-hidden="true"></i> 建立考卷
-                            </button>
-                        </template>
-                        <template #item-actions="{ item }">
-                            <button class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
-                                :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
-                                :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
-                                @click="toggleBookmark(item)">
-                                <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
-                            </button>
-                        </template>
-                    </QuestionList>
-                </KeepAlive>
+                <div :class="{ 'build-layout': isBuilding }">
+                    <KeepAlive>
+                        <QuestionList v-if="isBuilding" ref="questionListRef" mode="practice" click-to-select
+                            :show-toolbar="false"
+                            :show-header="false" :show-mode-toggle="false" :tags="tagOptions" :facets="facets"
+                            :search-results="questionsForList" :search-loading="isSearching"
+                            :total-search-count="searchTotalCount" :external-filters="searchFilters"
+                            :search-page="searchPage" :search-page-size-value="searchPageSize"
+                            @search-questions="handleQuestionListSearch" @load-tags="loadTags"
+                            @update:selected-ids="handleSelectedIdsChange">
+                            <template #item-actions="{ item }">
+                                <button class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
+                                    :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                    :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                    @click="toggleBookmark(item)">
+                                    <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
+                                </button>
+                            </template>
+                        </QuestionList>
+                    </KeepAlive>
+                    <div v-if="isBuilding" class="build-side">
+                        <ExamDraft v-model:exam="newExam" :questions="draftQuestions" :creating="isCreatingExam"
+                            :error="createError" @create="createExam" @clear="clearSelection"
+                            @remove="questionListRef?.toggleCheck($event)" @add-to-existing="openAddToExamModal" />
+                    </div>
+                </div>
 
                 <!-- Quiz Mode -->
                 <div v-if="quizMode" class="quiz-panel">
@@ -107,23 +107,7 @@
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
                     <div v-else-if="!practiceExams.length" class="empty">目前尚無考卷</div>
-                    <div v-for="group in examGroups" v-else :key="group.title" class="exam-section">
-                        <h2>{{ group.title }}</h2>
-                        <div class="exam-list">
-                            <div v-for="exam in group.exams" :key="exam.id" class="exam-item">
-                                <div class="exam-info">
-                                    <div class="exam-name">{{ exam.title }}</div>
-                                    <div class="exam-meta">{{ exam.meta }}</div>
-                                    <div v-if="exam.progress" class="exam-progress" :class="{ open: exam.open }">
-                                        <span class="exam-bar" aria-hidden="true"><span :style="{ width: exam.percent + '%' }"></span></span>
-                                        {{ exam.progress }}
-                                    </div>
-                                </div>
-                                <button class="exam-button" :class="{ main: exam.open }"
-                                    :aria-label="`${exam.action}：${exam.title}`" @click="viewExam(exam.id)">{{ exam.action }}</button>
-                            </div>
-                        </div>
-                    </div>
+                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" @open="viewExam" />
                 </section>
 
                 <!-- Wrong Questions Tab -->
@@ -283,37 +267,6 @@
 
         <ToastMessage ref="toast" />
 
-        <!-- 替挑好的題目取名，建立考卷 -->
-        <div v-if="showCreateExam" class="mock-exam-overlay" @click.self="showCreateExam = false" @keydown.esc="showCreateExam = false">
-            <form class="mock-exam-dialog" role="dialog" aria-modal="true" aria-labelledby="create-exam-title" @submit.prevent="createExam">
-                <div class="dialog-header">
-                    <h3 id="create-exam-title">建立考卷</h3>
-                    <button type="button" class="btn-close" aria-label="關閉" @click="showCreateExam = false">×</button>
-                </div>
-                <div class="dialog-body">
-                    <label class="create-field">
-                        名稱
-                        <input ref="examNameInput" v-model.trim="newExam.name" type="text" maxlength="200" required>
-                    </label>
-                    <fieldset class="create-field">
-                        <legend>作答時間</legend>
-                        <div class="count-options">
-                            <button v-for="minutes in TIME_LIMITS" :key="minutes" type="button" class="count-btn"
-                                :class="{ active: newExam.timeLimit === minutes }" :aria-pressed="newExam.timeLimit === minutes"
-                                @click="newExam.timeLimit = minutes">{{ minutes ? `${minutes} 分鐘` : '不限時' }}</button>
-                        </div>
-                    </fieldset>
-                    <p v-if="createError" class="no-questions-warning" role="alert">{{ createError }}</p>
-                </div>
-                <div class="dialog-footer">
-                    <button type="button" class="btn btn-secondary" @click="showCreateExam = false">取消</button>
-                    <button type="submit" class="btn btn-primary" :disabled="isCreatingExam || !newExam.name">
-                        {{ isCreatingExam ? '建立中…' : `建立考卷（${selectedQuestionIds.length} 題）` }}
-                    </button>
-                </div>
-            </form>
-        </div>
-
         <!-- Add to Exam Dialog -->
         <div v-if="showAddToExamModal" class="mock-exam-overlay" @click.self="closeAddToExamModal">
             <div class="mock-exam-dialog">
@@ -367,6 +320,8 @@ import examService from '@/services/examService'
 import questionService from '@/services/questionService'
 import flashcardService from '@/services/flashcardService'
 import { useTagStore } from '@/stores/tagStore'
+import ExamBoard from '@/components/practice/ExamBoard.vue'
+import ExamDraft from '@/components/practice/ExamDraft.vue'
 import ToastMessage from '@/components/common/ToastMessage.vue'
 import QuestionList from '@/components/QuestionList.vue'
 import QuestionFilterPanel from '@/components/common/QuestionFilterPanel.vue'
@@ -489,44 +444,6 @@ const isAddingToExam = ref(false)
 const currentQuestion = computed(() => quizQuestions.value[currentIndex.value])
 const correctAnswerLabel = computed(() => {
     return currentOptions.value.filter(o => o.is_correct).map(o => `${getLabel(o.order)}. ${o.content}`).join('、')
-})
-
-// 考卷依年度分組，新的在前。年度、類科和科目都寫在名稱裡，例如「114年 華語領隊人員-觀光資源概要」。
-// 沒公開的是自己組的考卷，另外放最後
-// 沒寫完的優先顯示進度，寫過的顯示上次成績
-const examStatus = (exam) => {
-    const { open_attempt: attempt, last_result: result } = exam || {}
-    const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0)
-    if (attempt) {
-        const { answered_count: done, question_count: total } = attempt
-        return { open: true, action: '繼續作答', percent: percent(done, total), progress: `已寫 ${done} / ${total} 題` }
-    }
-    if (result) {
-        const { correct_count: correct, total_count: total } = result
-        return { action: '再做一次', percent: percent(correct, total), progress: `上次 ${correct} / ${total} 題（${percent(correct, total)}%）` }
-    }
-    return { action: '開始作答' }
-}
-
-const examGroups = computed(() => {
-    const mine = new Map(myExams.value.map(exam => [exam.id, exam]))
-    const groups = new Map()
-    for (const exam of practiceExams.value) {
-        const [, year, rest] = exam.name.match(/^\s*(\d{2,3})\s*年\s*(.+)$/) || []
-        const order = exam.publish === false ? -1 : Number(year) || 0
-        const title = order === -1 ? '我的考卷' : order ? `${order} 年` : '其他考卷'
-        const [category, subject] = order > 0 ? rest.split(/\s*[-－]\s*/, 2) : []
-        if (!groups.has(order)) groups.set(order, { title, order, exams: [] })
-        groups.get(order).exams.push({
-            id: exam.id,
-            title: subject || (order > 0 ? rest : exam.name),
-            meta: [subject && category, `${exam.question_count || 0} 題`, exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'].filter(Boolean).join('，'),
-            ...examStatus(mine.get(exam.id))
-        })
-    }
-    const list = [...groups.values()].sort((a, b) => b.order - a.order)
-    for (const group of list) group.exams.sort((a, b) => a.meta.localeCompare(b.meta, 'zh-Hant') || a.title.localeCompare(b.title, 'zh-Hant'))
-    return list
 })
 
 // Computed: how many questions available for mock exam based on selected sources
@@ -872,21 +789,15 @@ const handleSelectedIdsChange = (ids) => {
 const clearSelection = () => questionListRef.value?.clearSelection()
 
 // 用挑好的題目建立考卷，建好直接到作答頁
-const TIME_LIMITS = [0, 30, 60, 90, 120]
-const showCreateExam = ref(false)
 const isCreatingExam = ref(false)
 const createError = ref('')
-const newExam = reactive({ name: '', timeLimit: 0 })
-const examNameInput = ref(null)
+const today = new Date()
+const newExam = ref({ name: `自訂考卷 ${today.getMonth() + 1}/${today.getDate()}`, timeLimit: 0 })
 
-const openCreateExam = async () => {
-    const today = new Date()
-    Object.assign(newExam, { name: `自訂考卷 ${today.getMonth() + 1}/${today.getDate()}`, timeLimit: 0 })
-    createError.value = ''
-    showCreateExam.value = true
-    await nextTick()
-    examNameInput.value?.select()
-}
+// 列表換頁後就拿不到前面勾的題目，所以看過的題目都記著
+const seenQuestions = new Map()
+watch(searchResults, (list) => list.forEach(q => seenQuestions.set(q.id, q)), { flush: 'sync' })
+const draftQuestions = computed(() => selectedQuestionIds.value.map(id => seenQuestions.get(id)).filter(Boolean))
 
 const createExam = async () => {
     if (isCreatingExam.value) return
@@ -894,8 +805,8 @@ const createExam = async () => {
     createError.value = ''
     try {
         const { data } = await examStore.createCustomExam({
-            name: newExam.name,
-            timeLimit: newExam.timeLimit,
+            name: newExam.value.name,
+            timeLimit: newExam.value.timeLimit,
             questionIds: selectedQuestionIds.value
         })
         viewExam(data.id)
@@ -1826,36 +1737,23 @@ onMounted(() => {
     background: var(--primary-soft);
 }
 
-.create-field {
-    display: block;
-    margin: 0 0 20px;
-    padding: 0;
-    border: 0;
-    color: var(--text-primary);
-    font-size: 14px;
-    font-weight: 600;
+.build-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 20px;
 }
 
-.create-field legend {
-    margin-bottom: 8px;
-    font-size: 14px;
+/* 跟左邊的列表一樣高，裡面的考卷才能一直停在畫面上 */
+.build-side {
+    align-self: stretch;
 }
 
-.create-field input {
-    width: 100%;
-    min-height: 44px;
-    margin-top: 8px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-    color: var(--text-primary);
-    font-size: 16px;
-}
-
-.create-field .count-options {
-    flex-wrap: wrap;
-    margin: 0;
+@media (max-width: 1024px) {
+    .build-layout {
+        display: block;
+        padding-bottom: 72px;
+    }
 }
 
 /* Content Section */
@@ -1888,38 +1786,10 @@ onMounted(() => {
     color: var(--text-secondary);
 }
 
-.exam-section {
-    margin: 8px 0 28px;
-}
-
-.exam-section h2 {
-    margin: 0 0 12px;
-    color: var(--text-primary);
-    font-size: 20px;
-    font-weight: 700;
-}
-
-.exam-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-    gap: 12px;
-}
-
 .question-list {
     display: flex;
     flex-direction: column;
     gap: 10px;
-}
-
-.exam-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 18px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
 }
 
 .question-item {
@@ -1958,76 +1828,8 @@ onMounted(() => {
     }
 }
 
-.exam-info,
 .question-info {
     flex: 1;
-}
-
-.exam-name {
-    color: var(--text-primary);
-    font-size: 16px;
-    font-weight: 600;
-}
-
-.exam-meta {
-    margin-top: 2px;
-    color: var(--text-secondary);
-    font-size: 13px;
-}
-
-.exam-progress {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    color: var(--text-secondary);
-    font-size: 13px;
-}
-
-.exam-progress.open {
-    color: var(--primary-text);
-    font-weight: 600;
-}
-
-.exam-bar {
-    width: 72px;
-    height: 4px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: var(--border);
-}
-
-.exam-bar span {
-    display: block;
-    height: 100%;
-    background: var(--primary);
-}
-
-.exam-button {
-    flex-shrink: 0;
-    min-height: 40px;
-    padding: 0 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: transparent;
-    color: var(--primary-text);
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.exam-button:hover {
-    background: var(--primary-soft);
-}
-
-.exam-button.main {
-    border-color: transparent;
-    background: var(--primary);
-    color: var(--on-primary);
-}
-
-.exam-button.main:hover {
-    background: var(--primary-hover);
 }
 
 .question-text {
@@ -2376,7 +2178,6 @@ onMounted(() => {
         width: 100%;
     }
 
-    .exam-item,
     .question-item {
         flex-direction: column;
         align-items: flex-start;
@@ -2482,7 +2283,6 @@ onMounted(() => {
         padding: 12px;
     }
 
-    .exam-item,
     .question-item {
         padding: 10px;
     }
@@ -2878,16 +2678,6 @@ onMounted(() => {
     .page-action {
         flex: 1;
         padding: 0 8px;
-    }
-
-    .exam-item {
-        flex-direction: row;
-        align-items: center;
-    }
-
-    .exam-item .btn {
-        flex-shrink: 0;
-        width: auto;
     }
 }
 </style>
