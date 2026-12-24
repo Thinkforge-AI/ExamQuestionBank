@@ -28,6 +28,9 @@
         l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
         basePath + '?p=' + encodeURIComponent(route) +
         (l.search ? '&q=' + encodeURIComponent(l.search) : '') +
+        // Unique on every load: GitHub Pages lets browsers keep index.html for 10 minutes,
+        // so without this even a forced reload of a sub page shows the previous release
+        '&t=' + Date.now() +
         l.hash
       );
     })();
