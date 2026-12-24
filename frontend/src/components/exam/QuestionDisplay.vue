@@ -135,6 +135,7 @@ const handleOptionSelect = (optionId) => {
 }
 
 .question-text {
+  white-space: pre-line; /* 考題的分行，例如①②③各一行 */
   font-size: 20px;
   line-height: 1.7;
   color: var(--text-primary);
