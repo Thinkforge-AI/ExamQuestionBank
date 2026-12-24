@@ -90,6 +90,14 @@ export function formatClock(seconds) {
   return `${h ? `${h}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`
 }
 
+/** 標籤剛好蓋住整份整份的考卷（例如「114」「華語導遊人員」），跟考卷清單重複 */
+export function coversWholePapers(tagId, papers) {
+  return papers.every(p => {
+    const n = p.questions.filter(q => q.tags.some(t => t.id === tagId)).length
+    return n === 0 || n === p.questions.length
+  })
+}
+
 export function shuffle(list) {
   const out = [...list]
   for (let i = out.length - 1; i > 0; i--) {

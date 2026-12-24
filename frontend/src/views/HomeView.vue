@@ -6,7 +6,7 @@ import { auth } from '@/lib/auth'
 import { exams, loadExams, questionsOf, sameAsPaper } from '@/lib/exams'
 import { records } from '@/lib/records'
 import { progress, dropSession } from '@/lib/progress'
-import { paperTitle } from '@/lib/questions'
+import { coversWholePapers, paperTitle } from '@/lib/questions'
 import LoadState from '@/components/LoadState.vue'
 
 const router = useRouter()
@@ -50,6 +50,7 @@ function fresh(set) {
   router.push(link('practice', set))
 }
 const link = (mode, key) => `/${mode}/${encodeURIComponent(key)}`
+const topics = computed(() => bank.tags.filter(t => !coversWholePapers(t.id, bank.papers)))
 </script>
 
 <template>
@@ -100,10 +101,10 @@ const link = (mode, key) => `/${mode}/${encodeURIComponent(key)}`
         </ul>
       </section>
 
-      <section v-if="bank.tags.length" class="group">
+      <section v-if="topics.length" class="group">
         <h2>依標籤練習</h2>
         <div class="tags">
-          <button v-for="t in bank.tags" :key="t.id" class="chip num" @click="fresh(`@tag.${t.id}`)">{{ t.name }} {{ t.count }}</button>
+          <button v-for="t in topics" :key="t.id" class="chip num" @click="fresh(`@tag.${t.id}`)">{{ t.name }} {{ t.count }}</button>
         </div>
       </section>
 

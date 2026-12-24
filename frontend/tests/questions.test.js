@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanText, formatClock, grade, groupPapers, splitStem, suggestedMinutes, summarize, toQuestion } from '@/lib/questions'
+import { cleanText, coversWholePapers, formatClock, grade, groupPapers, splitStem, suggestedMinutes, summarize, toQuestion } from '@/lib/questions'
 
 const q = (id, answers, extra = {}) => ({ id, content: '題', options: ['a', 'b', 'c', 'd'], answers, year: 114, category: '甲', subject: '乙', ...extra })
 
@@ -51,4 +51,11 @@ it('時間', () => {
   expect(suggestedMinutes(50)).toBe(60)
   expect(suggestedMinutes(75)).toBe(90)
   expect(suggestedMinutes(3)).toBe(10)
+})
+
+it('標籤和整份考卷重複', () => {
+  const tag = (...ids) => ({ tags: ids.map(id => ({ id })) })
+  const papers = groupPapers([q(1, [0], tag(1, 2)), q(2, [0], tag(1)), q(3, [0], { subject: '丙', ...tag() })])
+  expect(coversWholePapers(1, papers)).toBe(true)
+  expect(coversWholePapers(2, papers)).toBe(false)
 })

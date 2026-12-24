@@ -74,7 +74,7 @@ async function remove() {
               <span class="badge" :class="{ on: e.publish }">{{ e.publish ? '已公開' : '只有自己' }}</span>
             </p>
             <p class="muted small num">{{ questionsOf(e).length }} 題，{{ e.time_limit ? `${e.time_limit} 分鐘` : '不限時' }}<template v-if="auth.isAdmin && !e.is_owner">，別人建立的</template></p>
-            <p v-if="sameAsPaper(e)" class="muted small">題目和「{{ paperTitle(sameAsPaper(e)) }}」一樣，首頁不會重複顯示。</p>
+            <p v-if="e.publish && sameAsPaper(e)" class="muted small">題目和「{{ paperTitle(sameAsPaper(e)) }}」一樣，首頁不會重複顯示。</p>
           </div>
           <div class="row">
             <template v-if="questionsOf(e).length">
