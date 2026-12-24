@@ -87,29 +87,6 @@ const handleLogout = async () => {
   }
 }
 
-const handleLoginSuccess = async () => {
-  console.log('處理登入成功事件')
-
-  // 關閉登入彈窗
-  showLoginModal.value = false
-
-  // Eagerly fetch the current session so the UI updates immediately,
-  // rather than waiting for the async onAuthStateChange listener.
-  const { data: { session } } = await supabase.auth.getSession()
-  if (session?.user) {
-    supabaseUser.value = session.user
-  }
-  loginStateVersion.value++
-  console.log('已更新登入狀態，currentUser:', currentUser.value)
-
-  // 如果之前要訪問管理頁面，登入後跳轉過去
-  const intendedPath = sessionStorage.getItem('intended_path')
-  if (intendedPath) {
-    sessionStorage.removeItem('intended_path')
-    router.push(intendedPath)
-  }
-}
-
 // 右上角的帳號選單：點外面或按 Esc 就收起來
 const userMenu = ref(null)
 const closeUserMenu = () => {
@@ -283,7 +260,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Login Modal -->
-    <LoginModal :visible="showLoginModal" @close="handleModalClose" @success="handleLoginSuccess" />
+    <LoginModal :visible="showLoginModal" @close="handleModalClose" />
     
     <!-- Note Drawer (Global) -->
     <NoteDrawer />

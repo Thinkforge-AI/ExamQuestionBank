@@ -1,6 +1,6 @@
 /**
  * Auth Service - Supabase Only
- * Uses Supabase Authentication exclusively (Google OAuth + Email/Password)
+ * Uses Supabase Authentication exclusively (Google OAuth)
  */
 import { supabase } from '@/lib/supabase'
 
@@ -21,49 +21,6 @@ const authService = {
     })
     if (error) throw new Error(error.message)
     return data
-  },
-
-  /**
-   * Login with email and password
-   * @param {Object} credentials - {email, password}
-   */
-  async login(credentials) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: credentials.email || credentials.username,
-      password: credentials.password
-    })
-    if (error) throw new Error(error.message)
-
-    // Store user info in localStorage for compatibility
-    if (data.user) {
-      this.storeUserInfo(data.user)
-    }
-
-    return { data }
-  },
-
-  /**
-   * Register with email and password
-   * @param {Object} userData - {email, password, username}
-   */
-  async register(userData) {
-    const { data, error } = await supabase.auth.signUp({
-      email: userData.email,
-      password: userData.password,
-      options: {
-        data: {
-          full_name: userData.username,
-          username: userData.username
-        }
-      }
-    })
-    if (error) throw new Error(error.message)
-
-    if (data.user) {
-      this.storeUserInfo(data.user)
-    }
-
-    return { data }
   },
 
   /**
