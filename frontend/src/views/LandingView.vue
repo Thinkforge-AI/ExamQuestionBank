@@ -9,41 +9,34 @@
       <div class="hero-content">
         <div class="hero-badge">
           <i class="bi bi-stars"></i>
-          專為國家考試設計的智慧學習平台
+          國家考試歷屆試題練習
         </div>
-        <h1 class="hero-title">用更聰明的方式<br><span class="title-highlight">準備國家考試</span></h1>
+        <h1 class="hero-title">從歷屆試題開始<br><span class="title-highlight">準備國家考試</span></h1>
         <p class="hero-description">
-          結合歷屆試題、AI 分析、間隔重複學習法，<br>讓你的備考效率提升 200%
+          刷歷屆試題、計時考整份考卷，<br>答錯的題目留下來複習
         </p>
         <div class="hero-cta">
           <button class="btn btn-primary btn-lg" @click="handleStartFree">
-            免費開始練習 <i class="bi bi-arrow-right"></i>
+            開始練習 <i class="bi bi-arrow-right"></i>
           </button>
-          <button class="btn btn-outline btn-lg" @click="handleWatchVideo">
-            觀看介紹影片
-          </button>
+          <a class="btn btn-outline btn-lg" href="#features">看看有哪些功能</a>
         </div>
         
-        <!-- Trust indicators -->
         <div class="trust-indicators">
-          <div class="trust-item">
-            <i class="bi bi-shield-check"></i>
-            <span>安全可靠</span>
+          <div v-if="questionCount" class="trust-item">
+            <i class="bi bi-journal-text"></i>
+            <span>目前收錄 {{ questionCount }} 題</span>
           </div>
           <div class="trust-item">
-            <i class="bi bi-people"></i>
-            <span>10,000+ 使用者</span>
-          </div>
-          <div class="trust-item">
-            <i class="bi bi-star-fill"></i>
-            <span>4.9 評價</span>
+            <i class="bi bi-check2-circle"></i>
+            <span>114 年導遊、領隊答案已與官方公告核對</span>
           </div>
         </div>
       </div>
     </section>
 
     <!-- Features Grid -->
-    <section class="features-section">
+    <section id="features" class="features-section">
       <div class="container">
         <h2 class="section-title">核心功能</h2>
         <div class="features-grid">
@@ -52,56 +45,56 @@
               <i class="bi bi-journal-bookmark"></i>
             </div>
             <h3>歷屆試題庫</h3>
-            <p>完整收錄各類國家考試歷屆試題，支援多種練習模式</p>
+            <p>收錄導遊、領隊與司律歷屆試題，可以依類科、科目和標籤篩選</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon purple">
               <i class="bi bi-cpu"></i>
             </div>
-            <h3>AI 智慧分析</h3>
-            <p>運用 AI 分析作答錯誤，提供個人化學習建議</p>
+            <h3>AI 解題</h3>
+            <p>看不懂的題目可以直接問 AI，請它解釋選項和考點</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon green">
               <i class="bi bi-layers"></i>
             </div>
-            <h3>智慧閃卡</h3>
-            <p>結合間隔重複演算法，有效提升長期記憶效果</p>
+            <h3>快閃卡</h3>
+            <p>把題目做成閃卡，依記得的程度安排下次複習時間</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon orange">
               <i class="bi bi-bar-chart-line"></i>
             </div>
-            <h3>學習分析</h3>
-            <p>詳細的學習數據與進度追蹤，量化你的進步</p>
+            <h3>學習追蹤</h3>
+            <p>查看作答紀錄和歷次成績，知道哪些科目要加強</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon red">
               <i class="bi bi-bullseye"></i>
             </div>
-            <h3>模擬考試</h3>
-            <p>仿真考試環境，計時測驗讓你提前適應實戰</p>
+            <h3>計時考卷</h3>
+            <p>整份考卷計時作答，也能自己選題組一份考卷</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon cyan">
               <i class="bi bi-clock-history"></i>
             </div>
             <h3>錯題複習</h3>
-            <p>自動收集錯題，針對弱點進行強化訓練</p>
+            <p>答錯的題目自動收進錯題本，也可以收藏想再看的題目</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon pink">
               <i class="bi bi-stars"></i>
             </div>
-            <h3>申論題分析</h3>
-            <p>AI 批改申論題，提供評分與改進建議</p>
+            <h3>申論題解析</h3>
+            <p>貼上申論題，請 AI 分析爭點和作答方向</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon yellow">
-              <i class="bi bi-lightning-charge"></i>
+              <i class="bi bi-pencil"></i>
             </div>
-            <h3>Chrome 擴充</h3>
-            <p>一鍵收集網路上的題目，自動建立個人題庫</p>
+            <h3>筆記</h3>
+            <p>練習時隨手記下重點，之後集中整理和複習</p>
           </div>
         </div>
       </div>
@@ -116,25 +109,15 @@
               <i class="bi bi-google"></i>
               Chrome 擴充功能
             </div>
-            <h2 class="section-title text-left">隨時隨地查閱法律資料</h2>
+            <h2 class="section-title text-left">看網頁時順手查法條</h2>
             <p class="section-description">
-              在瀏覽網頁時自動識別法律條文、釋字、判決書等法源資料，
-              提供即時法律資訊查詢，讓閱讀案例新聞更輕鬆
+              在瀏覽網頁時識別內文引用的法條，不用另外開分頁查。
             </p>
             <ul class="extension-features">
               <li><i class="bi bi-check2"></i> 自動識別網頁中的法條引用</li>
               <li><i class="bi bi-check2"></i> 即時彈窗預覽法律資訊</li>
-              <li><i class="bi bi-check2"></i> 書籤管理與同步</li>
-              <li><i class="bi bi-check2"></i> 與題庫平台無縫整合</li>
+              <li><i class="bi bi-check2"></i> 使用和題庫網站相同的帳號登入</li>
             </ul>
-            <a 
-              href="https://chrome.google.com/webstore" 
-              target="_blank" 
-              class="btn btn-primary btn-lg"
-            >
-              <i class="bi bi-google"></i>
-              立即下載擴充功能
-            </a>
           </div>
           <div class="extension-demo">
             <!-- Floating notification card -->
@@ -157,192 +140,19 @@
       </div>
     </section>
 
-    <!-- Integration Benefits -->
-    <section class="integration-section">
-      <div class="container">
-        <h2 class="section-title">整合優勢</h2>
-        <div class="benefits-grid">
-          <div class="benefit-card">
-            <div class="benefit-icon">標</div>
-            <h3>自動標記相關考題</h3>
-            <p>在網頁閱讀案例時，系統自動標記相關考題，方便後續練習</p>
-          </div>
-          <div class="benefit-card">
-            <div class="benefit-icon">同步</div>
-            <h3>書籤同步</h3>
-            <p>擴充功能的書籤與網頁平台同步，隨時隨地複習</p>
-          </div>
-          <div class="benefit-card">
-            <div class="benefit-icon">AI</div>
-            <h3>AI 推薦練習</h3>
-            <p>AI 分析案例內容，自動推薦相關練習題目</p>
-          </div>
-          <div class="benefit-card">
-            <div class="benefit-icon">進</div>
-            <h3>學習進度追蹤</h3>
-            <p>跨平台學習數據整合，完整追蹤學習進度</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Pricing Preview -->
-    <section class="pricing-section" id="pricing">
-      <div class="container">
-        <h2 class="section-title">選擇適合你的方案</h2>
-        <p class="section-subtitle">無論你是剛開始準備還是衝刺階段，我們都有適合你的方案</p>
-        <div class="pricing-grid three-tier">
-          <!-- Free Tier -->
-          <div class="pricing-card">
-            <h3>免費版</h3>
-            <div class="price">NT$ 0 <span class="price-suffix">永久免費</span></div>
-            <p class="price-desc">適合剛開始準備考試的考生</p>
-            <ul class="pricing-features">
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>每日 20 題練習額度</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>基礎錯題記錄</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>歷屆試題瀏覽</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>基礎學習統計</span></li>
-            </ul>
-            <button class="btn btn-outline btn-block" @click="handleStartFree">免費開始</button>
-          </div>
-          
-          <!-- Pro Tier -->
-          <div class="pricing-card featured">
-            <div class="badge badge-popular">✨ 最受歡迎</div>
-            <h3>專業版</h3>
-            <div class="price">NT$ 299 <span class="price-suffix">每月</span></div>
-            <p class="price-desc">適合認真準備考試的考生</p>
-            <ul class="pricing-features">
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>無限題目練習</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>AI 智慧分析功能</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>間隔重複閃卡系統</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>模擬考試功能</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>詳細學習報告</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>申論題 AI 批改</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>優先客服支援</span></li>
-            </ul>
-            <button class="btn btn-primary btn-block" @click="handleSubscribe">升級專業版</button>
-          </div>
-          
-          <!-- Team Tier -->
-          <div class="pricing-card">
-            <h3>團隊版</h3>
-            <div class="price">聯繫我們 <span class="price-suffix">客製方案</span></div>
-            <p class="price-desc">適合補習班或讀書會使用</p>
-            <ul class="pricing-features">
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>所有專業版功能</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>多人協作題庫</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>團隊學習分析</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>自訂題目上傳</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>專屬客服經理</span></li>
-              <li><div class="check-circle"><i class="bi bi-check2"></i></div><span>API 整合支援</span></li>
-            </ul>
-            <button class="btn btn-outline btn-block" @click="handleContactSales">聯繫業務</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Stats Section 
-    <section class="stats-section">
-      <div class="container">
-        <div class="stats-grid">
-          <div class="stat-card card-interactive">
-            <div class="icon-box blue"><i class="bi bi-journal-bookmark"></i></div>
-            <div class="stat-content">
-              <div class="stat-number">3,000+</div>
-              <div class="stat-label">歷屆考題</div>
-            </div>
-          </div>
-          <div class="stat-card card-interactive">
-            <div class="icon-box green"><i class="bi bi-people"></i></div>
-            <div class="stat-content">
-              <div class="stat-number">10,000+</div>
-              <div class="stat-label">活躍使用者</div>
-            </div>
-          </div>
-          <div class="stat-card card-interactive">
-            <div class="icon-box purple"><i class="bi bi-star-fill"></i></div>
-            <div class="stat-content">
-              <div class="stat-number">95%</div>
-              <div class="stat-label">使用者滿意度</div>
-            </div>
-          </div>
-          <div class="stat-card card-interactive">
-            <div class="icon-box amber"><i class="bi bi-cpu"></i></div>
-            <div class="stat-content">
-              <div class="stat-number">24/7</div>
-              <div class="stat-label">AI 助手服務</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
--->
     <!-- Footer Section -->
     <footer class="site-footer">
       <div class="container">
-        <div class="footer-grid">
-          <!-- Brand Column -->
-          <div class="footer-brand">
-            <div class="footer-logo">
-              <span class="logo-icon"><i class="bi bi-journal-bookmark"></i></span>
-              <span class="logo-text">ExamBank</span>
-            </div>
-            <p class="footer-description">
-              專為台灣國家考試設計的智慧學習平台，幫助考生更有效率地準備考試。
-            </p>
-          </div>
-
-          <!-- Product Links -->
-          <div class="footer-column">
-            <h4 class="footer-heading">產品</h4>
-            <ul class="footer-links">
-              <li><a href="#features">功能介紹</a></li>
-              <li><a href="#pricing">方案價格</a></li>
-              <li><a href="https://chrome.google.com/webstore" target="_blank">Chrome 擴充</a></li>
-              <li><a href="#">更新日誌</a></li>
-            </ul>
-          </div>
-
-          <!-- Support Links -->
-          <div class="footer-column">
-            <h4 class="footer-heading">支援</h4>
-            <ul class="footer-links">
-              <li><a href="#">使用教學</a></li>
-              <li><a href="#">常見問題</a></li>
-              <li><a href="#">聯繫我們</a></li>
-              <li><a href="#">意見回饋</a></li>
-            </ul>
-          </div>
-
-          <!-- Legal Links -->
-          <div class="footer-column">
-            <h4 class="footer-heading">法律</h4>
-            <ul class="footer-links">
-              <li><a href="#">服務條款</a></li>
-              <li><a href="#">隱私政策</a></li>
-              <li><a href="#">Cookie 政策</a></li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Footer Bottom -->
-        <div class="footer-bottom">
-          <p class="copyright">© 2024 ExamBank. All rights reserved.</p>
-          <div class="social-links">
-            <a href="#" class="social-link" aria-label="Facebook">Facebook</a>
-            <a href="#" class="social-link" aria-label="Instagram">Instagram</a>
-            <a href="#" class="social-link" aria-label="Discord">Discord</a>
-          </div>
-        </div>
+        <p class="copyright">司律考題練習題庫系統</p>
       </div>
     </footer>
   </div>
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { supabase } from '@/lib/supabase'
 import authService from '@/services/authService'
 
 const router = useRouter()
@@ -355,19 +165,14 @@ const handleStartFree = () => {
   }
 }
 
-const handleSubscribe = () => {
-  router.push('/subscription')
-}
-
-const handleWatchVideo = () => {
-  // Open video modal or navigate to video page
-  window.open('https://www.youtube.com/@ExamBank', '_blank')
-}
-
-const handleContactSales = () => {
-  // Contact sales
-  window.location.href = 'mailto:sales@exambank.tw?subject=團隊版諮詢'
-}
+// 題數直接問資料庫；問不到就不顯示
+const questionCount = ref(0)
+onMounted(async () => {
+  try {
+    const { data } = await supabase.rpc('get_questions', { p_page: 1, p_page_size: 1 })
+    questionCount.value = data?.count || 0
+  } catch { /* 首頁不需要因此報錯 */ }
+})
 </script>
 
 <style scoped>
@@ -830,212 +635,6 @@ const handleContactSales = () => {
   height: auto;
 }
 
-/* Integration Section */
-.integration-section {
-  padding: 70px 0;
-  background: var(--surface);
-}
-
-.benefits-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 22px;
-}
-
-.benefit-card {
-  text-align: left;
-  padding: 24px 22px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  transition: all 0.2s ease;
-  box-shadow: none;
-}
-
-.benefit-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-  border-color: var(--primary);
-}
-
-.benefit-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  margin-bottom: 10px;
-  font-size: 14px;
-  letter-spacing: 0.05em;
-}
-
-.benefit-card h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 8px;
-  color: var(--text-primary);
-}
-
-.benefit-card p {
-  color: var(--text-secondary);
-  line-height: 1.6;
-}
-
-/* Pricing Section */
-.pricing-section {
-  padding: 80px 0;
-  background: var(--bg-page);
-}
-
-.section-subtitle {
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: 16px;
-  margin-top: -20px;
-  margin-bottom: 40px;
-}
-
-.pricing-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-.pricing-grid.three-tier {
-  grid-template-columns: repeat(3, 1fr);
-  max-width: 1100px;
-}
-
-.pricing-card {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border-radius: 16px;
-  padding: 32px 28px;
-  text-align: left;
-  border: 1px solid var(--border);
-  transition: all 0.3s ease;
-  position: relative;
-}
-
-.pricing-card:hover {
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
-}
-
-.pricing-card.featured {
-  border-color: var(--primary);
-  box-shadow: 0 20px 50px rgba(59, 130, 246, 0.15);
-  transform: scale(1.02);
-  background: var(--surface);
-}
-
-.badge {
-  position: absolute;
-  top: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--primary);
-  color: var(--on-primary);
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.pricing-card h3 {
-  font-size: 18px;
-  font-weight: 600;
-  margin-bottom: 8px;
-  color: var(--text-secondary);
-}
-
-.price {
-  font-size: 36px;
-  font-weight: 800;
-  color: var(--primary);
-  margin-bottom: 4px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.price-suffix {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.price-desc {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin-bottom: 20px;
-}
-
-.pricing-features {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 24px;
-  flex: 1;
-}
-
-.pricing-features li {
-  padding: 10px 0;
-  font-size: 14px;
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pricing-features li i {
-  color: var(--success);
-  font-size: 16px;
-}
-
-/* Stats Section */
-.stats-section {
-  padding: 60px 0;
-  background: var(--bg-page);
-  color: var(--text-primary);
-  border-top: 1px solid var(--border);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 24px;
-}
-
-.stat-content {
-  text-align: left;
-}
-
-.stat-number {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--primary);
-  line-height: 1.2;
-}
-
-.stat-label {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin-top: 4px;
-}
-
 /* Responsive */
 @media (max-width: 900px) {
   .hero-title {
@@ -1050,15 +649,7 @@ const handleContactSales = () => {
     grid-template-columns: 1fr;
   }
 
-  .pricing-card.featured {
-    transform: translateY(0);
-  }
-
   .features-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  
-  .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -1104,39 +695,6 @@ const handleContactSales = () => {
   .features-grid {
     grid-template-columns: 1fr;
   }
-
-  .pricing-grid.three-tier {
-    grid-template-columns: 1fr;
-    max-width: 400px;
-    margin: 0 auto;
-  }
-  
-  .pricing-card.featured {
-     transform: scale(1);
-     border-width: 2px;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr; /* Stack stats */
-    gap: 16px;
-  }
-  
-  .stat-card {
-    flex-direction: row; /* Stack Icon + Text horizontally in card */
-    padding: 16px;
-    justify-content: flex-start;
-    text-align: left;
-  }
-
-  .footer-grid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-    text-align: center;
-  }
-
-  .benefits-grid {
-     grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1152,120 +710,17 @@ const handleContactSales = () => {
     font-size: 15px;
   }
 
-  .features-grid,
-  .benefits-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .stats-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-  
-  .stat-card {
-    padding: 16px;
-    gap: 12px;
-  }
-  
-  .stat-number {
-    font-size: 24px;
-  }
-  
   .trust-indicators {
     gap: 16px;
   }
 }
 
-/* Dark Mode Overrides */
-
 /* Footer Section */
 .site-footer {
-  padding: 60px 0 0;
+  padding: 24px 0;
   background: var(--bg-page);
   border-top: 1px solid var(--border);
-}
-
-.footer-grid {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
-  gap: 40px;
-  margin-bottom: 40px;
-}
-
-.footer-brand {
-  max-width: 280px;
-}
-
-.footer-logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--primary);
-  color: var(--on-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-}
-
-.logo-text {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.footer-description {
-  font-size: 14px;
-  color: var(--text-secondary);
-  line-height: 1.7;
-  margin: 0;
-}
-
-.footer-column {
-  min-width: 120px;
-}
-
-.footer-heading {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 16px;
-}
-
-.footer-links {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.footer-links li {
-  margin-bottom: 10px;
-}
-
-.footer-links a {
-  font-size: 14px;
-  color: var(--text-secondary);
-  text-decoration: none;
-  transition: color 0.2s;
-}
-
-.footer-links a:hover {
-  color: var(--primary);
-}
-
-.footer-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24px 0;
-  border-top: 1px solid var(--border);
+  text-align: center;
 }
 
 .copyright {
@@ -1273,48 +728,4 @@ const handleContactSales = () => {
   color: var(--text-secondary);
   margin: 0;
 }
-
-.social-links {
-  display: flex;
-  gap: 24px;
-}
-
-.social-link {
-  font-size: 13px;
-  color: var(--text-secondary);
-  text-decoration: none;
-  transition: color 0.2s;
-}
-
-.social-link:hover {
-  color: var(--primary);
-}
-
-/* Footer responsive */
-@media (max-width: 900px) {
-  .footer-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-  }
-
-  .footer-brand {
-    max-width: 100%;
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 640px) {
-  .footer-grid {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
-
-  .footer-bottom {
-    flex-direction: column;
-    gap: 16px;
-    text-align: center;
-  }
-}
-
-/* Dark mode footer */
 </style>
