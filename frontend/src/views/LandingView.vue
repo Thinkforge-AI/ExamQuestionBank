@@ -45,7 +45,7 @@
               <i class="bi bi-journal-bookmark"></i>
             </div>
             <h3>歷屆試題庫</h3>
-            <p>收錄導遊、領隊與司律歷屆試題，可以依類科、科目和標籤篩選</p>
+            <p>收錄國家考試歷屆試題，可以依類科、科目和標籤篩選</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon purple">
@@ -103,7 +103,7 @@
     <!-- Footer Section -->
     <footer class="site-footer">
       <div class="container">
-        <p class="copyright">國考題庫</p>
+        <p class="copyright">ExamPrep</p>
       </div>
     </footer>
   </div>

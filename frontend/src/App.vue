@@ -173,8 +173,8 @@ onUnmounted(() => {
       <div class="header-content">
         <div class="header-left">
           <div class="header-text">
-            <h1>國考題庫</h1>
-            <p>導遊、領隊與司律歷屆試題，練習、計時考和錯題複習</p>
+            <h1>ExamPrep</h1>
+            <p>歷屆試題練習、計時考和錯題複習</p>
           </div>
         </div>
 
