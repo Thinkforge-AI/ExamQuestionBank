@@ -42,13 +42,6 @@
           <option v-for="category in facets.categories" :key="category" :value="category">{{ category }}</option>
         </select>
       </label>
-      <label>
-        題型
-        <select :value="modelValue.question_type || ''" @change="apply({ question_type: $event.target.value })">
-          <option value="">全部題型</option>
-          <option v-for="(label, key) in TYPES" :key="key" :value="key">{{ label }}</option>
-        </select>
-      </label>
       <div class="tag-field">
         <div class="tag-label">
           標籤
@@ -78,7 +71,6 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import TagFilter from './TagFilter.vue'
 
 const DIFFICULTIES = { easy: '簡單', normal: '普通', hard: '困難', insane: '地獄' }
-const TYPES = { multipleChoice: '選擇題', essay: '問答題' }
 const SOURCES = { wrong: '只看錯題', bookmark: '只看收藏' }
 
 const props = defineProps({
@@ -110,8 +102,8 @@ watch(keyword, () => {
 onBeforeUnmount(() => clearTimeout(typingTimer))
 
 const moreCount = computed(() => {
-  const { year, category, question_type: type, tags } = props.modelValue
-  return [year, category, type].filter(Boolean).length + (tags?.length || 0)
+  const { year, category, tags } = props.modelValue
+  return [year, category].filter(Boolean).length + (tags?.length || 0)
 })
 const showMore = ref(false)
 
@@ -123,7 +115,6 @@ const chips = computed(() => {
   if (f.difficulty) list.push({ key: 'difficulty', label: DIFFICULTIES[f.difficulty] || f.difficulty, clear: { difficulty: '' } })
   if (f.year) list.push({ key: 'year', label: `${f.year} 年`, clear: { year: '' } })
   if (f.category) list.push({ key: 'category', label: f.category, clear: { category: '' } })
-  if (f.question_type) list.push({ key: 'type', label: TYPES[f.question_type] || f.question_type, clear: { question_type: '' } })
   if (SOURCES[f.source]) list.push({ key: 'source', label: SOURCES[f.source], clear: { source: 'all' } })
   for (const tag of f.tags || []) {
     list.push({ key: `tag-${tag.id}`, label: `#${tag.name}`, clear: { tags: f.tags.filter((t) => t.id !== tag.id) } })

@@ -165,7 +165,7 @@
                 <template v-if="activeTab === 'search'">
                     <QuestionFilterPanel v-model="searchFilters" :loading="searchLoading"
                         :total-count="searchTotalCount" :collapsible="true" :default-collapsed="false" title="篩選條件"
-                        @search="handleSearch" @reset="handleResetSearch" />
+                        :show-question-type-filter="false" @search="handleSearch" @reset="handleResetSearch" />
 
                     <ItemList :items="searchResults" :loading="searchLoading" :show-header="false" :selectable="true"
                         :show-select-all="true" item-unit="題" empty-text="尚無搜尋結果" empty-hint="請使用上方篩選條件搜尋題目"
@@ -458,7 +458,7 @@ const handleSearch = async () => {
     questionStore.setFilters({
         subject: f.subject || null,
         difficulty: f.difficulty || null,
-        type: f.question_type || null,
+        type: 'multipleChoice', // 申論題還沒有作答畫面，先不能挑進考卷
         keyword: f.search || null,
         category: f.category || null,
         tag_ids: f.tags?.length ? f.tags.map(t => t.id ?? t) : null,

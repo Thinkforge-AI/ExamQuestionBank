@@ -160,7 +160,7 @@ const toBubble = (question, i) => {
 }
 
 const getQuestions = async (page, size) => {
-  const { data } = await supabase.rpc('get_questions', { p_page: page, p_page_size: size })
+  const { data } = await supabase.rpc('get_questions', { p_page: page, p_page_size: size, p_type: 'multipleChoice' })
   return data
 }
 

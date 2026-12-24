@@ -533,13 +533,12 @@ const parseSearchQuery = (query) => {
         difficulty: String(firstQuery(query.difficulty)),
         year: String(firstQuery(query.year)),
         category: String(firstQuery(query.category)),
-        question_type: String(firstQuery(query.type)),
         source: SOURCES.includes(source) ? source : 'all'
     }
 }
 
 // Only non-default values are written, so a plain /practice URL stays clean.
-const buildSearchQuery = ({ page, size, search, subject, difficulty, year, category, question_type, source }) => {
+const buildSearchQuery = ({ page, size, search, subject, difficulty, year, category, source }) => {
     const query = { ...route.query }
     for (const key of ['page', 'size', 'q', 'subject', 'difficulty', 'year', 'category', 'type', 'source']) delete query[key]
     if (page > 1) query.page = String(page)
@@ -549,7 +548,6 @@ const buildSearchQuery = ({ page, size, search, subject, difficulty, year, categ
     if (difficulty) query.difficulty = difficulty
     if (year) query.year = year
     if (category) query.category = category
-    if (question_type) query.type = question_type
     if (source && source !== 'all') query.source = source
     return query
 }
@@ -580,7 +578,9 @@ const searchQuestions = async (page = 1) => {
     try {
         const params = {
             page: page,
-            page_size: searchPageSize.value
+            page_size: searchPageSize.value,
+            // 申論題還沒有作答畫面，先不能挑進考卷
+            type: 'multipleChoice'
         }
 
         // Add all filters
@@ -589,7 +589,6 @@ const searchQuestions = async (page = 1) => {
         if (searchFilters.value.difficulty) params.difficulty = searchFilters.value.difficulty
         if (searchFilters.value.year) params.year = searchFilters.value.year
         if (searchFilters.value.category) params.category = searchFilters.value.category
-        if (searchFilters.value.question_type) params.type = searchFilters.value.question_type
         if (searchFilters.value.source && searchFilters.value.source !== 'all') {
             params.source = searchFilters.value.source
         }
@@ -643,12 +642,11 @@ const handleQuestionListSearch = (filters, page, pageSize) => {
         difficulty: filters.difficulty ?? searchFilters.value.difficulty,
         year: filters.year ?? searchFilters.value.year,
         category: filters.category ?? searchFilters.value.category,
-        question_type: filters.question_type ?? searchFilters.value.question_type,
         source: filters.source ?? searchFilters.value.source
     }
     // New filters or page size make the old page meaningless: start from page 1.
     const current = parseSearchQuery(route.query)
-    const filtersChanged = ['search', 'subject', 'difficulty', 'year', 'category', 'question_type', 'source'].some((k) => (next[k] || '') !== (current[k] || ''))
+    const filtersChanged = ['search', 'subject', 'difficulty', 'year', 'category', 'source'].some((k) => (next[k] || '') !== (current[k] || ''))
     if (filtersChanged || next.size !== current.size) next.page = 1
     navigateSearch(next)
 }
@@ -670,7 +668,6 @@ watch(
             difficulty: state.difficulty,
             year: state.year,
             category: state.category,
-            question_type: state.question_type,
             source: state.source
         }
         searchPageSize.value = state.size

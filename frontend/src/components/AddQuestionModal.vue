@@ -109,7 +109,8 @@ const handleSearchQuestions = async (filters, page, pageSize) => {
   try {
     const params = {
       page: page,
-      page_size: pageSize
+      page_size: pageSize,
+      type: 'multipleChoice'
     }
     if (filters.search) params.search = filters.search
     if (filters.subject) params.subject = filters.subject
