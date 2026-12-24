@@ -53,10 +53,8 @@ const currentUser = computed(() => {
 
 // 根據使用者角色篩選可見的 tabs
 const visibleTabs = computed(() => {
-  // 未登入時只顯示「首頁」
-  if (!isAuthenticated.value) {
-    return tabs.filter(tab => tab.key === 'landing')
-  }
+  // 未登入時不顯示導航欄
+  if (!isAuthenticated.value) return []
 
   // 已登入時根據權限顯示 tabs
   return tabs.filter(tab => {
@@ -173,7 +171,7 @@ onUnmounted(() => {
       <div class="header-content">
         <div class="header-left">
           <div class="header-text">
-            <h1>ExamPrep</h1>
+            <h1><router-link to="/" class="home-link">ExamPrep</router-link></h1>
             <p>歷屆試題練習、計時考和錯題複習</p>
           </div>
         </div>
@@ -199,7 +197,7 @@ onUnmounted(() => {
     </header>
 
     <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
-    <nav class="desktop-nav hidden-tablet">
+    <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet">
       <div class="nav-container">
         <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
           exact-active-class="active">
@@ -244,7 +242,7 @@ onUnmounted(() => {
           <hr class="drawer-divider" />
 
           <!-- Navigation Links -->
-          <nav class="drawer-nav">
+          <nav v-if="visibleTabs.length" class="drawer-nav">
              <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
               class="drawer-nav-item" @click="showMobileMenu = false">
               <i :class="['bi', tab.icon]"></i>
@@ -252,7 +250,7 @@ onUnmounted(() => {
             </router-link>
           </nav>
 
-          <hr class="drawer-divider" />
+          <hr v-if="visibleTabs.length" class="drawer-divider" />
 
            <!-- Settings / Logout -->
           <div class="drawer-actions">
@@ -285,6 +283,11 @@ onUnmounted(() => {
   color: var(--text-primary);
   font-family: "Inter", "Noto Sans TC", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.home-link {
+  color: inherit;
+  text-decoration: none;
 }
 
 /* Header */
