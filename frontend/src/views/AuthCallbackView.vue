@@ -1,63 +1,165 @@
+<template>
+  <div class="auth-callback">
+    <div class="loading-container">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">載入中...</span>
+      </div>
+      <p class="mt-3">正在完成登入...</p>
+    </div>
+  </div>
+</template>
+
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 
 const router = useRouter()
-const failed = ref('')
-const fromExtension = ref(false)
 
 /**
- * Precedent 瀏覽器擴充功能也用這一頁登入。它聽 BroadcastChannel('precedent_auth')
- * 和 localStorage 的 precedent_auth_success;訊息的欄位是跟它的約定，不要改。
+ * Notify Precedent extension of successful login via BroadcastChannel
  */
-function notifyExtension(session, localUserId) {
-  const { user } = session
-  const info = {
-    userId: user.id,
-    email: user.email,
-    displayName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
-    localUserId
+function notifyExtensionOfLogin(user, session) {
+  try {
+    // Check if this login was initiated from the extension
+    const urlParams = new URLSearchParams(window.location.search)
+    const source = urlParams.get('source')
+    const localUserId = urlParams.get('local_user_id')
+    
+    if (source === 'precedent_extension') {
+      console.log('🔗 Extension login detected, broadcasting auth success...')
+      
+      // Use BroadcastChannel to notify the extension
+      const channel = new BroadcastChannel('precedent_auth')
+      channel.postMessage({
+        type: 'AUTH_SUCCESS',
+        userId: user.id,
+        email: user.email,
+        displayName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
+        accessToken: session.access_token,
+        localUserId: localUserId // The extension's local user ID for linking
+      })
+      
+      // Also store in localStorage for the extension to read via content script
+      localStorage.setItem('precedent_auth_success', JSON.stringify({
+        userId: user.id,
+        email: user.email,
+        displayName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
+        timestamp: Date.now(),
+        localUserId: localUserId
+      }))
+      
+      console.log('✅ Extension notified of login success')
+      
+      // Close window after short delay if opened by extension
+      setTimeout(() => {
+        channel.close()
+        // If this was a popup, close it
+        if (window.opener) {
+          window.close()
+        }
+      }, 1500)
+    }
+  } catch (err) {
+    console.warn('Could not notify extension:', err)
   }
-  localStorage.setItem('precedent_auth_success', JSON.stringify({ ...info, timestamp: Date.now() }))
-  const channel = new BroadcastChannel('precedent_auth')
-  channel.postMessage({ type: 'AUTH_SUCCESS', ...info, accessToken: session.access_token })
-  setTimeout(() => {
-    channel.close()
-    if (window.opener) window.close()
-  }, 1500)
 }
 
-// supabase-js 會自己處理網址裡的 code 或 token,getSession 會等它處理完
-const query = new URLSearchParams(location.search)
-const hash = new URLSearchParams(location.hash.slice(1))
-
 onMounted(async () => {
-  const problem = query.get('error_description') || hash.get('error_description')
-  const { data } = await supabase.auth.getSession()
-  if (!data.session) {
-    failed.value = problem || '登入連結可能過期了。'
-    return
+  try {
+    const url = new URL(window.location.href)
+    const code = url.searchParams.get('code')
+    let session = null
+
+    if (code) {
+      // PKCE flow (default in supabase-js v2). The supabase client may have
+      // already auto-exchanged the code via detectSessionInUrl, in which case
+      // a manual exchange will fail because PKCE codes are single-use. Fall
+      // back to getSession() in that case.
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      if (error) {
+        console.warn('Manual code exchange failed, falling back to getSession:', error.message)
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
+        session = sessionData.session
+      } else {
+        session = data.session
+      }
+    } else if (window.location.hash) {
+      // Implicit flow fallback (older providers)
+      const hashParams = new URLSearchParams(window.location.hash.substring(1))
+      const accessToken = hashParams.get('access_token')
+      const refreshToken = hashParams.get('refresh_token')
+      if (accessToken && refreshToken) {
+        const { data, error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken
+        })
+        if (error) throw error
+        session = data.session
+      }
+    } else {
+      const { data, error } = await supabase.auth.getSession()
+      if (error) throw error
+      session = data.session
+    }
+
+    if (session) {
+      console.log('Login successful:', session.user.email)
+      
+      // Store user info for compatibility with existing code
+      const user = session.user
+      localStorage.setItem('user_id', user.id)
+      localStorage.setItem('username', user.user_metadata?.full_name || user.email?.split('@')[0] || 'User')
+      localStorage.setItem('user_role', user.app_metadata?.is_admin ? 'admin' : 'user')
+      
+      // Notify Precedent extension if this was an extension-initiated login
+      notifyExtensionOfLogin(user, session)
+      
+      // Check for intended path
+      const intendedPath = sessionStorage.getItem('intended_path')
+      sessionStorage.removeItem('intended_path')
+      
+      // Clear the hash from URL
+      if (window.location.hash || window.location.search) {
+        window.history.replaceState(null, '', window.location.pathname)
+      }
+      
+      // Redirect to intended path or practice page (unless extension popup)
+      const urlParams = new URLSearchParams(window.location.search)
+      if (urlParams.get('source') !== 'precedent_extension') {
+        router.push(intendedPath || '/practice')
+      }
+    } else {
+      console.log('No session found after OAuth callback')
+      router.push('/')
+    }
+  } catch (err) {
+    console.error('Auth callback error:', err)
+    router.push('/')
   }
-  if (query.get('source') === 'precedent_extension') {
-    fromExtension.value = true
-    notifyExtension(data.session, query.get('local_user_id'))
-    return
-  }
-  const next = sessionStorage.getItem('after-login') || '/'
-  sessionStorage.removeItem('after-login')
-  router.replace(next)
 })
 </script>
 
-<template>
-  <div class="page empty">
-    <template v-if="failed">
-      <h1>登入沒有完成</h1>
-      <p class="muted">{{ failed }}</p>
-      <router-link class="btn primary" to="/login">重新登入</router-link>
-    </template>
-    <p v-else-if="fromExtension" role="status">擴充功能已登入，可以關掉這個分頁。</p>
-    <p v-else class="muted" role="status">正在完成登入…</p>
-  </div>
-</template>
+<style scoped>
+.auth-callback {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: var(--bg-primary, var(--bg-page));
+}
+
+.loading-container {
+  text-align: center;
+  padding: 2rem;
+  background: var(--bg-secondary, var(--surface));
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.loading-container p {
+  color: var(--text-secondary, var(--text-secondary));
+  margin-bottom: 0;
+}
+</style>
