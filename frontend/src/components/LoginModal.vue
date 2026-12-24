@@ -19,8 +19,6 @@
       </svg>
         {{ loading ? '前往 Google…' : '使用 Google 繼續' }}
       </button>
-
-      <p class="modal-note">第一次登入會自動建立帳號</p>
     </div>
   </div>
 </template>
@@ -85,7 +83,7 @@ const handleGoogleLogin = async () => {
   position: relative;
   width: 100%;
   max-width: 380px;
-  padding: 44px 32px 28px;
+  padding: 44px 32px 36px;
   border: 1px solid var(--border);
   border-radius: 20px;
   outline: none;
@@ -166,12 +164,6 @@ h2 {
 
 .google-icon {
   flex-shrink: 0;
-}
-
-.modal-note {
-  margin: 16px 0 0;
-  color: var(--text-secondary);
-  font-size: 13px;
 }
 
 @keyframes fade-in {
