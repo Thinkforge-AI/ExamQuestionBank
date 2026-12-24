@@ -37,9 +37,13 @@
         :initial-slide="shown[item.key] || 0" focusable-elements="input" class="deck" @swiper="swipers[item.key] = $event"
         @slide-change="shown[item.key] = $event.activeIndex">
         <SwiperSlide v-for="(card, index) in item.cards" :key="card.year">
-          <button type="button" class="card"
+          <button type="button" class="card" :class="{ photo: card.photo }"
             :tabindex="index === (shown[item.key] || 0) ? 0 : -1" @pointerdown="pressedAt = $event.clientX"
             @click="openCard($event, item, card)">
+            <template v-if="card.photo">
+              <img :src="card.photo" alt="" draggable="false">
+              <img :src="card.photo" alt="" draggable="false" class="blurred">
+            </template>
             <span v-if="card.year || item.key === MINE" class="badge">{{ card.year ? `${card.year} 年` : '自訂' }}</span>
             <span class="card-title">{{ item.title }}</span>
             <span class="card-foot">
@@ -68,6 +72,12 @@
 import { computed, reactive } from 'vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { EffectCards } from 'swiper/modules'
+import leader1 from '@/assets/exam-cards/leader-1.webp'
+import leader2 from '@/assets/exam-cards/leader-2.webp'
+import leader3 from '@/assets/exam-cards/leader-3.webp'
+import guide1 from '@/assets/exam-cards/guide-1.webp'
+import guide2 from '@/assets/exam-cards/guide-2.webp'
+import guide3 from '@/assets/exam-cards/guide-3.webp'
 import 'swiper/css'
 import 'swiper/css/effect-cards'
 
@@ -75,6 +85,14 @@ import 'swiper/css/effect-cards'
 const CARDS_EFFECT = { perSlideOffset: 8, perSlideRotate: 2, rotate: true, slideShadows: false }
 const MINE = 'mine'
 const OTHER = 'other'
+
+// 卡片背景照片，每個年度輪流用一張。都來自 Pexels，可免費使用、不需標註（https://www.pexels.com/license/）：
+// leader: 3939833、1547726、12720523；guide: 2873649（九份）、18477444（台北）、5656454（日月潭文武廟）
+// 沒有對應照片的類科用漸層色塊
+const PHOTOS = [
+  { match: /領隊/, photos: [leader1, leader2, leader3] },
+  { match: /導遊/, photos: [guide1, guide2, guide3] }
+]
 
 const props = defineProps({
   exams: { type: Array, required: true },
@@ -135,11 +153,13 @@ const decks = computed(() => {
   return [...map].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, 'zh-Hant')).map(([key, cards]) => ({
     key,
     title: { [MINE]: '我的考卷', [OTHER]: '其他考卷' }[key] || key,
-    cards: [...cards].sort(([a], [b]) => b - a).map(([year, exams]) => {
+    cards: [...cards].sort(([a], [b]) => b - a).map(([year, exams], index) => {
       const open = exams.filter((exam) => exam.open).length
       const done = exams.filter((exam) => exam.progress && !exam.open).length
+      const photos = PHOTOS.find(({ match }) => match.test(key))?.photos
       return {
         year,
+        photo: photos?.[index % photos.length],
         status: open ? `${open} 份還沒寫完` : done ? `寫過 ${done} 份` : '',
         // 自己的考卷照原本的順序（新的在前），歷屆的照科目名稱
         exams: key === MINE ? exams : exams.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'))
@@ -241,6 +261,51 @@ const openedCard = computed(() => opened.value?.cards.find((card) => card.year =
 .card > * {
   position: relative;
   z-index: 1;
+}
+
+/* 有照片的卡片：右上清楚，往左下有字的地方漸漸模糊變暗 */
+.card.photo {
+  border-color: transparent;
+  background: #1d2a3a;
+  color: #fff;
+}
+
+.card.photo::before {
+  display: none;
+}
+
+.card.photo::after {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: linear-gradient(to top right, rgba(10, 20, 34, 0.82), rgba(10, 20, 34, 0.4) 50%, rgba(10, 20, 34, 0.05));
+  filter: none;
+  opacity: 1;
+}
+
+.card.photo:hover::after {
+  opacity: 0.88;
+}
+
+.card img {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card img.blurred {
+  filter: blur(9px);
+  transform: scale(1.08);
+  -webkit-mask-image: linear-gradient(to top right, #000 45%, transparent 78%);
+  mask-image: linear-gradient(to top right, #000 45%, transparent 78%);
+}
+
+.card.photo .badge {
+  background: rgba(10, 20, 34, 0.5);
 }
 
 .badge {
