@@ -38,7 +38,7 @@
     <!-- Features Grid -->
     <section id="features" class="features-section">
       <div class="container">
-        <h2 class="section-title">核心功能</h2>
+        <h2 class="section-title">主要功能</h2>
         <div class="features-grid">
           <div class="feature-card">
             <div class="feature-icon blue">
