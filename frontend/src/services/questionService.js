@@ -61,12 +61,6 @@ const questionService = {
     return { data }
   },
 
-  // 全部題目的編號，給模擬考抽題用。要登入才讀得到
-  async getAllQuestionIds() {
-    const rows = await readAllQuestions('id')
-    return rows.map((row) => row.id)
-  },
-
   // 題庫裡實際有的科目、類科和年度，給篩選選單用。沒登入時讀不到，會拿到空的清單
   async getFacets() {
     const rows = await readAllQuestions('subject, category, year')

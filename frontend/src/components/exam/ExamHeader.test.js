@@ -17,8 +17,8 @@ describe('ExamHeader', () => {
 
     expect(wrapper.find('.exam-title').text()).toBe('Sample Exam')
     expect(wrapper.find('.exam-description').text()).toBe('This is a test exam')
-    expect(wrapper.find('.question-count').text()).toBe('Questions: 3')
-    expect(wrapper.find('.time-limit').text()).toBe('Time Limit: 60 minutes')
+    expect(wrapper.find('.question-count').text()).toBe('3 題')
+    expect(wrapper.find('.time-limit').text()).toBe('60 分鐘')
   })
 
   it('displays appropriate placeholders when exam data is missing', () => {
@@ -26,9 +26,9 @@ describe('ExamHeader', () => {
       props: { exam: null }
     })
 
-    expect(wrapper.find('.exam-title').text()).toBe('Loading exam...')
-    expect(wrapper.find('.exam-description').text()).toBe('No description provided')
-    expect(wrapper.find('.question-count').text()).toBe('Questions: 0')
+    expect(wrapper.find('.exam-title').text()).toBe('載入考卷中…')
+    expect(wrapper.find('.exam-description').exists()).toBe(false)
+    expect(wrapper.find('.question-count').text()).toBe('0 題')
     expect(wrapper.find('.time-limit').exists()).toBe(false)
   })
 
@@ -44,8 +44,8 @@ describe('ExamHeader', () => {
     })
 
     expect(wrapper.find('.exam-title').text()).toBe('Partial Exam')
-    expect(wrapper.find('.exam-description').text()).toBe('No description provided')
-    expect(wrapper.find('.question-count').text()).toBe('Questions: 2')
+    expect(wrapper.find('.exam-description').exists()).toBe(false)
+    expect(wrapper.find('.question-count').text()).toBe('2 題')
     expect(wrapper.find('.time-limit').exists()).toBe(false)
   })
 

@@ -40,7 +40,7 @@
           <span class="badge">{{ exam.label }}</span>
           <span class="card-title">{{ exam.title }}</span>
           <span class="card-foot">
-            <span>已寫 {{ exam.done }} / {{ exam.total }} 題</span>
+            <span>{{ exam.mode }}，已寫 {{ exam.done }} / {{ exam.total }} 題</span>
             <span class="go">繼續作答 <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
           </span>
           <span class="card-bar" aria-hidden="true"><span :style="{ width: `${percent(exam.done, exam.total)}%` }"></span></span>
@@ -235,6 +235,7 @@ const unfinished = computed(() => {
         title: own ? name : title,
         label: own ? '自訂' : [category, year && `${year} 年`].filter(Boolean).join(' '),
         photo: own ? undefined : cards.find((card) => card.year === year)?.photo,
+        mode: exam.open_attempt.mode === 'practice' ? '練習' : '模擬考',
         done: exam.open_attempt.answered_count,
         total: exam.open_attempt.question_count
       }

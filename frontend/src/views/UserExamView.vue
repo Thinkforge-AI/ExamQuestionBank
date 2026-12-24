@@ -56,6 +56,7 @@
                     </div>
                     <div class="exam-title spotlight-name">{{ openAttemptExam.name }}</div>
                     <div class="spotlight-meta">
+                        <span>{{ openAttemptExam.open_attempt.mode === 'practice' ? '練習' : '模擬考' }}</span>
                         <span>{{ formatWhen(openAttemptExam.open_attempt.updated_at) }} 中斷</span>
                         <span>進度已自動儲存</span>
                     </div>

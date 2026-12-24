@@ -60,7 +60,7 @@ describe('QuestionDisplay Component', () => {
 
       const questionNumber = wrapper.find('.question-number')
       expect(questionNumber.exists()).toBe(true)
-      expect(questionNumber.text()).toBe('Question 5')
+      expect(questionNumber.text()).toBe('第 5 題')
     })
 
     it('should show question metadata subtly when available', () => {

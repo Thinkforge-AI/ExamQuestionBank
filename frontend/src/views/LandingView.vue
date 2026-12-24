@@ -60,10 +60,10 @@
           </div>
           <div class="feature-card">
             <div class="feature-icon purple">
-              <i class="bi bi-shuffle"></i>
+              <i class="bi bi-stopwatch"></i>
             </div>
             <h3>模擬考</h3>
-            <p>從錯題、收藏或整個題庫隨機抽題，題數自己決定</p>
+            <p>照考卷限時作答，交卷後看成績；想慢慢寫就選練習，每題馬上看答案</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon green">

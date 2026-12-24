@@ -24,6 +24,7 @@ vi.mock('@/services/examService', () => ({
     startExamAttempt: vi.fn(),
     saveAttemptProgress: vi.fn(),
     abandonExamAttempt: vi.fn(),
+    recordAnswer: vi.fn(),
     getCurrentUserId: vi.fn()
   }
 }))
@@ -150,6 +151,7 @@ describe('ExamPreviewView Integration Tests', () => {
     examService.saveAttemptProgress.mockResolvedValue({ data: {} })
     examService.abandonExamAttempt.mockResolvedValue({ data: null })
     examService.getCurrentUserId.mockResolvedValue('user-1')
+    examService.recordAnswer.mockResolvedValue({ success: true })
 
     questionService.getQuestion.mockImplementation((id) => {
       return Promise.resolve({ data: mockQuestionDetails[id] })
@@ -181,6 +183,72 @@ describe('ExamPreviewView Integration Tests', () => {
     await flushPromises()
     return wrapper
   }
+
+  describe('Practice Mode', () => {
+    const button = (text) => wrapper.findAll('button').find((b) => b.text().includes(text))
+    const startPractice = async () => {
+      await mountComponent()
+      await wrapper.find('button[data-mode="practice"]').trigger('click')
+      await flushPromises()
+    }
+
+    it('has no timer and shows the answer once an option is picked', async () => {
+      await startPractice()
+      expect(examService.startExamAttempt).toHaveBeenCalledWith(1, 'practice')
+      expect(wrapper.findComponent({ name: 'TimerComponent' }).exists()).toBe(false)
+      expect(wrapper.find('.feedback').exists()).toBe(false)
+
+      const options = mockQuestionDetails[101].options
+      const wrong = options.findIndex((o) => !o.is_correct)
+      const right = options.findIndex((o) => o.is_correct)
+      await wrapper.findAll('.option-item')[wrong].trigger('click')
+      expect(wrapper.find('.feedback').text()).toContain('答錯了')
+      expect(examService.recordAnswer).toHaveBeenCalledWith({ question: 101, is_correct: false })
+
+      // The first choice stands
+      await wrapper.findAll('.option-item')[right].trigger('click')
+      expect(wrapper.vm.userAnswers[0]).toBe(options[wrong].id)
+      expect(examService.recordAnswer).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves no result when it ends, and closes the attempt', async () => {
+      global.confirm = vi.fn(() => true)
+      await startPractice()
+      await wrapper.findAll('.option-item')[0].trigger('click')
+      await button('結束練習').trigger('click')
+      await flushPromises()
+      expect(wrapper.vm.examResults.total).toBe(1) // only the answered question
+      expect(examService.saveExamResult).not.toHaveBeenCalled()
+      expect(examService.abandonExamAttempt).toHaveBeenCalledWith('att-new')
+    })
+
+    it('resumes as practice, and asks before switching to a mock exam', async () => {
+      examService.getExamAttempt.mockResolvedValue({ data: {
+        id: 'att-p', mode: 'practice', answers: { 101: 2 }, flagged: [], current_question_id: 102,
+        elapsed_seconds: 9999, time_limit_seconds: null, updated_at: new Date().toISOString()
+      } })
+      await mountComponent()
+      expect(wrapper.find('.resume-modal').text()).toContain('上次的練習還沒寫完')
+      await button('先不要').trigger('click')
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
+      expect(wrapper.find('.resume-modal').text()).toContain('改成模擬考')
+      expect(examService.startExamAttempt).not.toHaveBeenCalled()
+
+      await button('清除並開始').trigger('click')
+      await flushPromises()
+      expect(examService.abandonExamAttempt).toHaveBeenCalledWith('att-p')
+      expect(examService.startExamAttempt).toHaveBeenCalledWith(1, 'mock')
+    })
+
+    it('does not reveal answers in a mock exam', async () => {
+      await mountComponent()
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
+      await flushPromises()
+      await wrapper.findAll('.option-item')[0].trigger('click')
+      expect(wrapper.find('.feedback').exists()).toBe(false)
+      expect(examService.recordAnswer).not.toHaveBeenCalled()
+    })
+  })
 
   describe('Exam Loading', () => {
     it('should load exam data on mount', async () => {
@@ -239,7 +307,7 @@ describe('ExamPreviewView Integration Tests', () => {
     it('should start exam when start button is clicked', async () => {
       await mountComponent()
       
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       expect(startButton.exists()).toBe(true)
       
       await startButton.trigger('click')
@@ -251,7 +319,7 @@ describe('ExamPreviewView Integration Tests', () => {
     it('should show testing interface after starting exam', async () => {
       await mountComponent()
       
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
       
@@ -261,7 +329,7 @@ describe('ExamPreviewView Integration Tests', () => {
     it('should display first question after starting', async () => {
       await mountComponent()
       
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
       
@@ -272,7 +340,7 @@ describe('ExamPreviewView Integration Tests', () => {
   describe('Question Navigation', () => {
     beforeEach(async () => {
       await mountComponent()
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
     })
@@ -314,7 +382,7 @@ describe('ExamPreviewView Integration Tests', () => {
   describe('Answer Selection', () => {
     beforeEach(async () => {
       await mountComponent()
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
     })
@@ -352,7 +420,7 @@ describe('ExamPreviewView Integration Tests', () => {
   describe('Exam Submission', () => {
     beforeEach(async () => {
       await mountComponent()
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
       
@@ -381,7 +449,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await submitButton.trigger('click')
       await flushPromises()
       
-      expect(wrapper.text()).toContain('測驗已提交')
+      expect(wrapper.text()).toContain('已交卷')
     })
 
     it('should handle submission failure gracefully', async () => {
@@ -415,7 +483,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
     it('should persist the attempt per exam', async () => {
       await mountComponent()
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
 
@@ -427,7 +495,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
     it('should save answers by question id', async () => {
       await mountComponent()
-      await wrapper.find('button[aria-label="Start exam"]').trigger('click')
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
       await flushPromises()
       wrapper.vm.userAnswers[0] = 2
       await wrapper.find('button[aria-label="Next question"]').trigger('click')
@@ -442,7 +510,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await mountComponent()
 
       expect(wrapper.find('.testing-interface').exists()).toBe(false)
-      expect(wrapper.text()).toContain('上次的作答還沒寫完')
+      expect(wrapper.text()).toContain('上次的模擬考還沒寫完')
       expect(wrapper.text()).toContain('1 / 3 題')
       expect(wrapper.text()).toContain('20 分鐘') // 30 min limit − 10 min used
       expect(wrapper.text()).toContain('第 2 題')
@@ -466,12 +534,12 @@ describe('ExamPreviewView Integration Tests', () => {
       await mountComponent()
 
       await findButton('先不要').trigger('click')
-      expect(wrapper.text()).not.toContain('上次的作答還沒寫完')
+      expect(wrapper.text()).not.toContain('上次的模擬考還沒寫完')
 
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
-      expect(startButton.text()).toBe('繼續上次的作答')
+      const startButton = wrapper.find('button[data-mode="mock"]')
+      expect(startButton.text()).toContain('繼續模擬考')
       await startButton.trigger('click')
-      expect(wrapper.text()).toContain('上次的作答還沒寫完')
+      expect(wrapper.text()).toContain('上次的模擬考還沒寫完')
     })
 
     it('should confirm before clearing progress to start over', async () => {
@@ -482,7 +550,7 @@ describe('ExamPreviewView Integration Tests', () => {
       expect(wrapper.text()).toContain('清除進度並重新開始？')
       expect(localStorage.removeItem).not.toHaveBeenCalledWith('exam-attempt:1')
 
-      await findButton('清除並重新開始').trigger('click')
+      await findButton('清除並開始').trigger('click')
       await flushPromises()
 
       expect(localStorage.removeItem).toHaveBeenCalledWith('exam-attempt:1')
@@ -495,7 +563,7 @@ describe('ExamPreviewView Integration Tests', () => {
       saveUnfinishedAttempt({ elapsedSeconds: 30 * 60 })
       await mountComponent()
 
-      expect(wrapper.text()).toContain('上次作答的時間已經用完')
+      expect(wrapper.text()).toContain('上次模擬考的時間已經用完')
       expect(findButton('繼續作答')).toBeUndefined()
 
       await findButton('交卷').trigger('click')
@@ -507,7 +575,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
     it('should clear the saved attempt on submission', async () => {
       await mountComponent()
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
 
@@ -576,7 +644,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
       expect(wrapper.find('.resume-modal').exists()).toBe(false)
       expect(localStorage.store['exam-attempt:1']).toBeUndefined()
-      expect(wrapper.find('button[aria-label="Start exam"]').text()).toBe('開始測驗')
+      expect(wrapper.find('button[data-mode="mock"]').text()).toContain('模擬考')
     })
 
     it('prefers newer answers from this device but keeps the larger time used', async () => {
@@ -628,7 +696,7 @@ describe('ExamPreviewView Integration Tests', () => {
       global.confirm = vi.fn(() => true)
       examService.startExamAttempt.mockRejectedValueOnce(new Error('Network Error'))
       await mountComponent()
-      await wrapper.find('button[aria-label="Start exam"]').trigger('click')
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
       await flushPromises()
       expect(wrapper.text()).toContain('進度先存在這台裝置')
 
@@ -642,10 +710,10 @@ describe('ExamPreviewView Integration Tests', () => {
     it('starts the attempt on the server and links the result on submit', async () => {
       global.confirm = vi.fn(() => true)
       await mountComponent()
-      await wrapper.find('button[aria-label="Start exam"]').trigger('click')
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
       await flushPromises()
 
-      expect(examService.startExamAttempt).toHaveBeenCalledWith(1)
+      expect(examService.startExamAttempt).toHaveBeenCalledWith(1, 'mock')
       expect(JSON.parse(localStorage.store['exam-attempt:1']).attemptId).toBe('att-new')
 
       await wrapper.find('button[aria-label="Submit exam"]').trigger('click')
@@ -656,7 +724,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
     it('sends progress right away when the tab is hidden', async () => {
       await mountComponent()
-      await wrapper.find('button[aria-label="Start exam"]').trigger('click')
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
       await flushPromises()
       examService.saveAttemptProgress.mockClear()
 
@@ -669,7 +737,7 @@ describe('ExamPreviewView Integration Tests', () => {
     it('keeps progress on this device and says so when the server is unreachable', async () => {
       examService.startExamAttempt.mockRejectedValue(new Error('Network Error'))
       await mountComponent()
-      await wrapper.find('button[aria-label="Start exam"]').trigger('click')
+      await wrapper.find('button[data-mode="mock"]').trigger('click')
       await flushPromises()
 
       expect(wrapper.find('.testing-interface').exists()).toBe(true)
@@ -700,7 +768,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
       const startThenLoseIt = async () => {
         await mountComponent()
-        await wrapper.find('button[aria-label="Start exam"]').trigger('click')
+        await wrapper.find('button[data-mode="mock"]').trigger('click')
         await flushPromises()
         examService.saveAttemptProgress.mockRejectedValue(conflict())
         hideTab() // sends progress now
@@ -747,7 +815,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await mountComponent()
 
       await findButton('重新開始').trigger('click')
-      await findButton('清除並重新開始').trigger('click')
+      await findButton('清除並開始').trigger('click')
       await flushPromises()
 
       expect(examService.abandonExamAttempt).toHaveBeenCalledWith('att-9')
@@ -763,7 +831,7 @@ describe('ExamPreviewView Integration Tests', () => {
       await mountComponent()
 
       await findButton('重新開始').trigger('click')
-      await findButton('清除並重新開始').trigger('click')
+      await findButton('清除並開始').trigger('click')
       await flushPromises()
 
       expect(wrapper.text()).toContain('連不上伺服器，進度沒有清除')
@@ -805,7 +873,7 @@ describe('ExamPreviewView Integration Tests', () => {
     it('should have proper ARIA labels on interactive elements', async () => {
       await mountComponent()
       
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       expect(startButton.exists()).toBe(true)
       
       const backButton = wrapper.find('button[aria-label="Go back"]')
@@ -814,7 +882,7 @@ describe('ExamPreviewView Integration Tests', () => {
 
     it('should have proper role attributes on sections', async () => {
       await mountComponent()
-      const startButton = wrapper.find('button[aria-label="Start exam"]')
+      const startButton = wrapper.find('button[data-mode="mock"]')
       await startButton.trigger('click')
       await flushPromises()
       

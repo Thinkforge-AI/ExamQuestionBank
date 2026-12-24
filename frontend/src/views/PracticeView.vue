@@ -14,11 +14,6 @@
                 </header>
                 <div v-else-if="!openedDeck" class="page-top">
                     <h1>{{ PAGE_TITLES[currentTab] }}</h1>
-                    <div v-if="currentTab === 'exams'" class="page-actions">
-                        <button class="page-action page-action-main" @click="openMockExamDialog">
-                            <i class="bi bi-stopwatch" aria-hidden="true"></i> 模擬考
-                        </button>
-                    </div>
                 </div>
 
                 <!-- 自訂考卷：挑題目。KeepAlive 讓切走再回來時，勾選的題目還在 -->
@@ -195,68 +190,6 @@
             </div>
         </div>
 
-        <!-- Mock Exam Dialog -->
-        <div v-if="showMockExamDialog" class="mock-exam-overlay" @click.self="closeMockExamDialog">
-            <div class="mock-exam-dialog">
-                <div class="dialog-header">
-                    <h3>建立模擬考題</h3>
-                    <button class="btn-close" @click="closeMockExamDialog" aria-label="關閉">×</button>
-                </div>
-                <div class="dialog-body">
-                    <p class="dialog-desc">選擇題目來源並設定題數，系統將隨機抽取題目組成模擬測驗。</p>
-
-                    <div class="source-options">
-                        <h4>選擇題目來源</h4>
-                        <label class="source-checkbox">
-                            <input type="checkbox" v-model="mockExamSources.wrong"
-                                :disabled="wrongQuestions.length === 0">
-                            <span>錯題 ({{ wrongQuestions.length }} 題)</span>
-                        </label>
-                        <label class="source-checkbox">
-                            <input type="checkbox" v-model="mockExamSources.bookmarks"
-                                :disabled="bookmarks.length === 0">
-                            <span>收藏 ({{ bookmarks.length }} 題)</span>
-                        </label>
-                        <label class="source-checkbox">
-                            <input type="checkbox" v-model="mockExamSources.all">
-                            <span>全部題庫</span>
-                        </label>
-                    </div>
-
-                    <div class="question-count-setting">
-                        <h4>設定題數</h4>
-                        <div class="count-options">
-                            <button v-for="count in [10, 20, 30, 50]" :key="count" class="count-btn"
-                                :class="{ active: mockExamQuestionCount === count }"
-                                @click="mockExamQuestionCount = count">
-                                {{ count }} 題
-                            </button>
-                        </div>
-                        <div class="custom-count">
-                            <span>或自訂：</span>
-                            <input type="number" v-model.number="mockExamQuestionCount" min="1" max="100"
-                                class="count-input">
-                            <span>題</span>
-                        </div>
-                    </div>
-
-                    <div v-if="availableMockExamCount > 0" class="available-count">
-                        可用題數：{{ availableMockExamCount }} 題
-                    </div>
-                    <div v-else class="no-questions-warning">
-                        請至少選擇一個題目來源
-                    </div>
-                </div>
-                <div class="dialog-footer">
-                    <button class="btn btn-secondary" @click="closeMockExamDialog">取消</button>
-                    <button class="btn btn-primary" @click="startMockExam"
-                        :disabled="availableMockExamCount === 0 || mockExamQuestionCount < 1">
-                        開始模擬考 ({{ Math.min(mockExamQuestionCount, availableMockExamCount) }} 題)
-                    </button>
-                </div>
-            </div>
-        </div>
-
         <ToastMessage ref="toast" />
 
         <!-- Add to Exam Dialog -->
@@ -418,16 +351,6 @@ const toggleFlag = (questionId) => {
     }
 }
 
-// Mock Exam state
-const showMockExamDialog = ref(false)
-const mockExamSources = reactive({
-    wrong: false,
-    bookmarks: false,
-    all: false
-})
-const mockExamQuestionCount = ref(20)
-const allQuestionsPool = ref([])  // For "all questions" source
-
 // Add to Exam modal state
 const showAddToExamModal = ref(false)
 const userExamsForAdd = ref([])
@@ -438,26 +361,6 @@ const isAddingToExam = ref(false)
 const currentQuestion = computed(() => quizQuestions.value[currentIndex.value])
 const correctAnswerLabel = computed(() => {
     return currentOptions.value.filter(o => o.is_correct).map(o => `${getLabel(o.order)}. ${o.content}`).join('、')
-})
-
-// Computed: how many questions available for mock exam based on selected sources
-const availableMockExamCount = computed(() => {
-    let count = 0
-    const questionIds = new Set()
-
-    if (mockExamSources.wrong) {
-        wrongQuestions.value.forEach(wq => questionIds.add(wq.question || wq.id))
-    }
-    if (mockExamSources.bookmarks) {
-        bookmarks.value.forEach(bm => questionIds.add(bm.question || bm.id))
-    }
-    if (mockExamSources.all) {
-        // When "all" is selected, we fetch from the entire question bank
-        // For now we'll show stats.total_bank as a rough estimate
-        return stats.total_bank || 100
-    }
-
-    return questionIds.size
 })
 
 // 題目本身不帶個人狀態，收藏和快閃卡要自己對
@@ -909,70 +812,6 @@ const batchAddToExams = async () => {
     } finally {
         isAddingToExam.value = false
     }
-}
-
-// Mock Exam Functions
-const openMockExamDialog = () => {
-    // Reset sources
-    mockExamSources.wrong = false
-    mockExamSources.bookmarks = false
-    mockExamSources.all = false
-    mockExamQuestionCount.value = 20
-    showMockExamDialog.value = true
-}
-
-const closeMockExamDialog = () => {
-    showMockExamDialog.value = false
-}
-
-const startMockExam = async () => {
-    const questionPool = []
-    const seenIds = new Set()
-
-    // Helper to add questions without duplicates
-    const addQuestion = (q) => {
-        const id = q.question || q.id
-        if (!seenIds.has(id)) {
-            seenIds.add(id)
-            questionPool.push({
-                id,
-                content: q.question_content || q.content,
-                subject: q.question_subject || q.subject
-            })
-        }
-    }
-
-    // Collect from wrong questions
-    if (mockExamSources.wrong) {
-        wrongQuestions.value.forEach(addQuestion)
-    }
-
-    // Collect from bookmarks
-    if (mockExamSources.bookmarks) {
-        bookmarks.value.forEach(addQuestion)
-    }
-
-    // Collect from all questions (shuffled below)
-    if (mockExamSources.all) {
-        try {
-            const ids = await questionService.getAllQuestionIds()
-            ids.forEach(id => addQuestion({ id }))
-        } catch (e) {
-            console.error('Failed to fetch all questions:', e)
-        }
-    }
-
-    if (questionPool.length === 0) {
-        notify('沒有可以抽的題目')
-        return
-    }
-
-    // Shuffle and pick the requested number
-    const shuffled = questionPool.sort(() => Math.random() - 0.5)
-    const selectedQuestions = shuffled.slice(0, Math.min(mockExamQuestionCount.value, shuffled.length))
-
-    closeMockExamDialog()
-    await startQuiz(selectedQuestions, 'mock')
 }
 
 const viewExam = (examId) => router.push({ name: 'ExamPreview', params: { id: examId } })
@@ -1472,133 +1311,6 @@ onMounted(() => {
     line-height: 1.6;
 }
 
-.source-options {
-    margin-bottom: 24px;
-}
-
-.source-options h4 {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0 0 12px;
-}
-
-.source-checkbox {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 14px;
-    margin-bottom: 8px;
-    background: var(--bg-page);
-    border-radius: 10px;
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.source-checkbox:hover {
-    background: var(--surface-muted);
-}
-
-.source-checkbox input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    cursor: pointer;
-    accent-color: var(--primary);
-}
-
-.source-checkbox input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.source-checkbox input:disabled+span {
-    opacity: 0.5;
-}
-
-.source-checkbox span {
-    font-size: 14px;
-    color: var(--text-primary);
-}
-
-.question-count-setting h4 {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0 0 12px;
-}
-
-.count-options {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.count-btn {
-    padding: 8px 16px;
-    background: var(--surface-muted);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.count-btn:hover {
-    background: var(--surface-hover);
-}
-
-.count-btn.active {
-    background: var(--primary);
-    color: var(--on-primary);
-    border-color: var(--primary);
-}
-
-.custom-count {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    color: var(--text-secondary);
-}
-
-.count-input {
-    width: 70px;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 14px;
-    text-align: center;
-}
-
-.count-input:focus {
-    outline: none;
-    border-color: var(--primary);
-}
-
-.available-count {
-    margin-top: 16px;
-    padding: 12px 16px;
-    background: var(--success-soft);
-    color: var(--success);
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 600;
-    text-align: center;
-}
-
-.no-questions-warning {
-    margin-top: 16px;
-    padding: 12px 16px;
-    background: var(--danger-soft);
-    color: var(--danger);
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 500;
-    text-align: center;
-}
-
 .dialog-footer {
     display: flex;
     justify-content: flex-end;
@@ -1608,7 +1320,7 @@ onMounted(() => {
     border-top: 1px solid var(--border);
 }
 
-/* 分頁和模擬考 */
+/* 頁面標題 */
 .page-top {
     display: flex;
     align-items: center;
@@ -1622,43 +1334,6 @@ onMounted(() => {
     color: var(--text-primary);
     font-size: 24px;
     font-weight: 700;
-}
-
-.page-actions {
-    display: flex;
-    flex-shrink: 0;
-    gap: 8px;
-}
-
-.page-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 18px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-    color: var(--primary-text);
-    font-size: 15px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.page-action:hover {
-    background: var(--primary-soft);
-}
-
-.page-action-main {
-    border-color: transparent;
-    background: var(--primary);
-    color: var(--on-primary);
-}
-
-.page-action-main:hover {
-    background: var(--primary-hover);
 }
 
 /* 自訂考卷 */

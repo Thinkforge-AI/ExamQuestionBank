@@ -372,7 +372,7 @@ describe('Accessibility Markup Tests', () => {
       })
       
       expect(wrapper.find('header').attributes('role')).toBe('banner')
-      expect(wrapper.find('header').attributes('aria-label')).toBe('Exam information header')
+      expect(wrapper.find('header').attributes('aria-label')).toBe('考卷資訊')
     })
 
     it('ExamPreloader has proper ARIA attributes for loading state', () => {

@@ -1,7 +1,7 @@
 <template>
   <div class="question-display" v-if="question">
     <div class="question-header">
-      <span class="question-number">Question {{ questionNumber }}</span>
+      <span class="question-number">第 {{ questionNumber }} 題</span>
       <div class="question-meta" v-if="question.subject || question.category">
         <span v-if="question.subject" class="meta-item">{{ question.subject }}</span>
         <span v-if="question.category" class="meta-item">{{ question.category }}</span>
@@ -19,11 +19,14 @@
         class="option-item"
         :class="{ 
           selected: selectedAnswer === option.id,
-          'option-hover': true 
+          'option-hover': !revealed,
+          correct: revealed && option.isCorrect,
+          wrong: revealed && !option.isCorrect && selectedAnswer === option.id
         }"
         @click="handleOptionSelect(option.id)"
         role="button"
         :tabindex="0"
+        :aria-disabled="revealed"
         :aria-pressed="selectedAnswer === option.id"
         :aria-label="`Option ${getOptionLabel(index)}: ${option.content}`"
         @keydown.enter="handleOptionSelect(option.id)"
@@ -31,8 +34,14 @@
       >
         <span class="option-label">{{ getOptionLabel(index) }}.</span>
         <span class="option-content">{{ option.content }}</span>
+        <i v-if="revealed && option.isCorrect" class="bi bi-check-lg option-mark" aria-hidden="true"></i>
+        <i v-else-if="revealed && selectedAnswer === option.id" class="bi bi-x-lg option-mark" aria-hidden="true"></i>
       </div>
     </div>
+
+    <p v-if="revealed" class="feedback" :class="{ right: answeredRight }" role="status">
+      {{ answeredRight ? '答對了' : correctLabels ? `答錯了，正確答案是 ${correctLabels}` : '這題沒有正確答案' }}
+    </p>
   </div>
 </template>
 
@@ -42,6 +51,7 @@
  * Displays question content and answer options with selection interface
  * Requirements: 4.1, 4.5, 7.1 - Large readable typography, responsive design, mobile touch interaction
  */
+import { computed } from 'vue'
 
 const props = defineProps({
   question: {
@@ -55,6 +65,11 @@ const props = defineProps({
   selectedAnswer: {
     type: Number,
     default: null
+  },
+  // 練習：選了就揭曉答案，不能再改
+  reveal: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -64,7 +79,15 @@ const getOptionLabel = (index) => {
   return String.fromCharCode(65 + index) // A, B, C, D...
 }
 
+const revealed = computed(() => props.reveal && props.selectedAnswer != null)
+// 更正答案的題目可能有多個選項都給分
+const answeredRight = computed(() => props.question.options.some((o) => o.id === props.selectedAnswer && o.isCorrect))
+const correctLabels = computed(() =>
+  props.question.options.flatMap((o, i) => (o.isCorrect ? [getOptionLabel(i)] : [])).join('、')
+)
+
 const handleOptionSelect = (optionId) => {
+  if (revealed.value) return
   emit('select-answer', optionId)
 }
 </script>
@@ -152,6 +175,45 @@ const handleOptionSelect = (optionId) => {
   border-color: var(--primary);
   background: var(--primary-soft);
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2);
+}
+
+.option-item.correct,
+.option-item.wrong {
+  cursor: default;
+  box-shadow: none;
+}
+
+.option-item.correct,
+.option-item.correct:focus {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.option-item.wrong,
+.option-item.wrong:focus {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.option-mark {
+  margin-top: 2px;
+  font-size: 18px;
+}
+
+.option-item.correct .option-mark,
+.feedback.right {
+  color: var(--success);
+}
+
+.option-item.wrong .option-mark,
+.feedback {
+  color: var(--danger);
+}
+
+.feedback {
+  margin: 18px 0 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .option-item:focus {

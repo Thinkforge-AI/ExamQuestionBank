@@ -2,35 +2,25 @@
   <header 
     class="exam-header"
     role="banner"
-    aria-label="Exam information header"
+    aria-label="考卷資訊"
   >
     <div class="exam-info">
-      <h1 class="exam-title" id="exam-title">{{ exam?.name || 'Loading exam...' }}</h1>
-      <p 
-        class="exam-description" 
-        id="exam-description"
-        :aria-label="exam?.description ? 'Exam description' : 'No description available'"
-      >
-        {{ exam?.description || 'No description provided' }}
-      </p>
+      <h1 class="exam-title" id="exam-title">{{ exam?.name || '載入考卷中…' }}</h1>
+      <p v-if="exam?.description" class="exam-description" id="exam-description">{{ exam.description }}</p>
     </div>
-    <div class="exam-meta" role="group" aria-label="Exam metadata">
+    <div class="exam-meta" role="group" aria-label="題數和時間">
       <span 
         class="question-count" 
-        role="status"
-        :aria-label="`Total questions: ${exam?.questions?.length || 0}`"
       >
-        Questions: {{ exam?.questions?.length || 0 }}
+        {{ exam?.questions?.length || 0 }} 題
       </span>
       <span 
         v-if="exam?.timeLimit" 
         class="time-limit"
-        role="status"
-        :aria-label="`Time limit: ${exam.timeLimit} minutes`"
       >
-        Time Limit: {{ exam.timeLimit }} minutes
+        {{ exam.timeLimit }} 分鐘
       </span>
-      <div class="header-actions" role="group" aria-label="Exam actions">
+      <div class="header-actions" role="group" aria-label="考卷操作">
         <slot name="actions"></slot>
       </div>
     </div>

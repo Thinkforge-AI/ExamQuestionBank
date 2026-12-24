@@ -344,9 +344,9 @@ const examService = {
     return { data: data || null }
   },
 
-  // Start an attempt, or get the one already open for this exam
-  async startExamAttempt(examId) {
-    const { data, error } = await supabase.rpc('start_exam_attempt', { p_exam_id: Number(examId) })
+  // Start an attempt ('practice' or 'mock'), or get the one already open for this exam, in its own mode
+  async startExamAttempt(examId, mode = 'mock') {
+    const { data, error } = await supabase.rpc('start_exam_attempt', { p_exam_id: Number(examId), p_mode: mode })
     if (error) throw new Error(error.message)
     return { data }
   },

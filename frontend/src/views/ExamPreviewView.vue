@@ -26,18 +26,27 @@
       <!-- Exam Content -->
       <div v-else-if="exam" class="exam-preview">
         <!-- Exam Header (Preview Mode) -->
-        <ExamHeader v-if="!isQuizActive && !showResults" :exam="normalizedExam">
-          <template #actions>
+        <template v-if="!isQuizActive && !showResults">
+          <ExamHeader :exam="normalizedExam" />
+          <div class="modes">
             <button
-              class="btn btn-primary"
-              @click="handleStartExam"
+              v-for="item in modeChoices"
+              :key="item.mode"
+              type="button"
+              class="mode"
+              :data-mode="item.mode"
               :disabled="starting"
-              aria-label="Start exam"
+              @click="chooseMode(item.mode)"
             >
-              {{ starting ? '準備中…' : savedAttempt ? '繼續上次的作答' : '開始測驗' }}
+              <i class="bi" :class="item.icon" aria-hidden="true"></i>
+              <span class="mode-text">
+                <span class="mode-name">{{ item.name }}</span>
+                <span>{{ item.desc }}</span>
+              </span>
+              <i class="bi bi-arrow-right mode-go" aria-hidden="true"></i>
             </button>
-          </template>
-        </ExamHeader>
+          </div>
+        </template>
 
         <!-- Quiz Message -->
         <div v-if="quizMessage" class="quiz-message" role="alert" aria-live="polite">
@@ -54,7 +63,7 @@
         >
           <div class="testing-header">
             <div class="testing-info">
-              <strong>作答模式</strong>
+              <strong>{{ MODE_NAMES[mode] }}</strong>
               <span>第 {{ currentQuestionIndex + 1 }} / {{ totalQuestions }} 題</span>
               <span v-if="lastSavedAt && syncState === 'local'" class="save-status" aria-live="polite">
                 <i class="bi bi-cloud-slash" aria-hidden="true"></i>
@@ -96,6 +105,7 @@
                 :question="normalizedCurrentQuestion"
                 :question-number="currentQuestionIndex + 1"
                 :selected-answer="userAnswers[currentQuestionIndex]"
+                :reveal="mode === 'practice'"
                 @select-answer="selectAnswer"
               />
 
@@ -130,7 +140,7 @@
                   @click="handleSubmitExam"
                   aria-label="Submit exam"
                 >
-                  提交答案
+                  {{ mode === 'practice' ? '結束練習' : '交卷' }}
                 </button>
               </div>
             </div>
@@ -209,8 +219,8 @@
       aria-labelledby="warning-title"
     >
       <div class="modal-content">
-        <h3 id="warning-title">離開測驗？</h3>
-        <p>作答進度會保存，離開期間不計時。回到這份考卷時可以接著寫。</p>
+        <h3 id="warning-title">離開{{ MODE_NAMES[mode] }}？</h3>
+        <p>作答進度會保存{{ mode === 'mock' ? '，離開期間不計時' : '' }}。回到這份考卷時可以接著寫。</p>
         <div class="modal-actions">
           <button class="btn btn-secondary" @click="cancelNavigation">取消</button>
           <button class="btn btn-primary" @click="confirmNavigation">確定離開</button>
@@ -229,7 +239,7 @@
     >
       <div class="modal-content resume-modal">
         <template v-if="!confirmingRestart">
-          <h3 id="resume-title">{{ savedAttemptTimeUp ? '上次作答的時間已經用完' : '上次的作答還沒寫完' }}</h3>
+          <h3 id="resume-title">{{ savedAttemptTimeUp ? '上次模擬考的時間已經用完' : `上次的${MODE_NAMES[savedAttempt.mode]}還沒寫完` }}</h3>
           <p id="resume-desc">{{ savedAttemptWhen }} 離開，進度都有保存。</p>
           <dl class="resume-facts">
             <div>
@@ -249,7 +259,7 @@
               <dd>第 {{ savedAttempt.currentIndex + 1 }} 題</dd>
             </div>
           </dl>
-          <p class="resume-note">離開期間不計時。換一台裝置登入，也能接著寫。</p>
+          <p class="resume-note">{{ savedAttempt.mode === 'mock' ? '離開期間不計時。' : '' }}換一台裝置登入，也能接著寫。</p>
           <div class="resume-actions">
             <button v-if="savedAttemptTimeUp" class="btn btn-primary" @click="submitSavedAttempt">
               交卷，看這次的成績
@@ -257,19 +267,19 @@
             <button v-else class="btn btn-primary" @click="resumeAttempt">
               繼續作答，從第 {{ savedAttempt.currentIndex + 1 }} 題開始
             </button>
-            <button class="btn btn-secondary" @click="confirmingRestart = true">重新開始</button>
+            <button class="btn btn-secondary" @click="nextMode = savedAttempt.mode; confirmingRestart = true">重新開始</button>
             <button class="btn btn-link" @click="showResumePrompt = false">先不要</button>
           </div>
         </template>
         <template v-else>
-          <h3 id="resume-title">清除進度並重新開始？</h3>
+          <h3 id="resume-title">{{ nextMode === savedAttempt.mode ? '清除進度並重新開始？' : `清除${MODE_NAMES[savedAttempt.mode]}的進度，改成${MODE_NAMES[nextMode]}？` }}</h3>
           <p id="resume-desc">
-            已作答的 {{ savedAttempt.answeredCount }} 題和 {{ savedAttempt.flagged.size }} 個標記都會清除<template v-if="timeLimitSeconds">，時間從 {{ exam.time_limit }} 分鐘重新計算</template>。
+            已作答的 {{ savedAttempt.answeredCount }} 題和 {{ savedAttempt.flagged.size }} 個標記都會清除<template v-if="nextMode === 'mock' && exam.time_limit">，時間從 {{ exam.time_limit }} 分鐘重新計算</template>。
           </p>
           <p v-if="restartError" class="resume-error" role="alert">{{ restartError }}</p>
           <div class="modal-actions">
             <button class="btn btn-secondary" @click="confirmingRestart = false; restartError = ''">返回</button>
-            <button class="btn btn-danger" @click="restartAttempt">清除並重新開始</button>
+            <button class="btn btn-danger" @click="restartAttempt">清除並開始</button>
           </div>
         </template>
       </div>
@@ -343,8 +353,13 @@ const route = useRoute()
 const router = useRouter()
 const examStore = useExamStore()
 
+// 練習：不限時，每題答完就看答案，不留成績。模擬考：照考卷限時，交卷後才看答案，成績會存起來。
+const MODE_NAMES = { practice: '練習', mock: '模擬考' }
+
 // Local state
 const exam = ref(null)
+const mode = ref('mock')
+const nextMode = ref('mock') // the mode to start in after clearing the saved progress
 const errorMessage = ref('')
 const error = ref(null)
 const starting = ref(false)
@@ -396,6 +411,7 @@ const attemptTimeLimitSeconds = ref(undefined)
 
 // null when there is no time limit
 const timeLimitSeconds = computed(() => {
+  if ((savedAttempt.value?.mode ?? mode.value) === 'practice') return null
   const snapshot = savedAttempt.value ? savedAttempt.value.timeLimitSeconds : attemptTimeLimitSeconds.value
   if (snapshot !== undefined) return snapshot
   const minutes = Number(exam.value?.time_limit)
@@ -431,6 +447,19 @@ const answeredQuestionsSet = computed(() => {
 
 const isCurrentQuestionFlagged = computed(() => {
   return flaggedQuestions.value.has(currentQuestionIndex.value)
+})
+
+const modeChoices = computed(() => {
+  const minutes = Number(exam.value?.time_limit)
+  return [
+    { mode: 'practice', icon: 'bi-pencil', desc: '不限時，每題答完馬上看答案' },
+    { mode: 'mock', icon: 'bi-stopwatch', desc: `${minutes > 0 ? `限時 ${minutes} 分鐘` : '不限時'}，交卷後才看答案，會記下成績` }
+  ].map((item) => {
+    const saved = savedAttempt.value?.mode === item.mode && savedAttempt.value
+    return saved
+      ? { ...item, name: `繼續${MODE_NAMES[item.mode]}`, desc: `上次寫到第 ${saved.currentIndex + 1} 題，已作答 ${saved.answeredCount} / ${totalQuestions.value} 題` }
+      : { ...item, name: MODE_NAMES[item.mode] }
+  })
 })
 
 // Normalize exam data for ExamHeader component
@@ -540,7 +569,7 @@ const loadSavedAttempt = async () => {
     // Answers made on this device that never reached the server (e.g. offline) win when
     // newer, but time used only moves forward. That includes a sitting started offline,
     // before this device had a server attempt: it carries on as the server's attempt.
-    const unsynced = local && (local.attemptId === server.attemptId || !local.attemptId)
+    const unsynced = local && local.mode === server.mode && (local.attemptId === server.attemptId || !local.attemptId)
     if (unsynced && new Date(local.updatedAt) > new Date(server.updatedAt)) {
       return {
         ...local,
@@ -563,7 +592,9 @@ const loadSavedAttempt = async () => {
 // Start (or get the already open) attempt on the server. Failing leaves progress on this device.
 const openServerAttempt = async () => {
   try {
-    const { data } = await examService.startExamAttempt(exam.value.id)
+    const { data } = await examService.startExamAttempt(exam.value.id, mode.value)
+    // An attempt opened meanwhile on another device keeps its own mode
+    if (data?.mode) mode.value = data.mode
     attemptId.value = data?.id || null
     attemptTimeLimitSeconds.value = data?.id ? (data.time_limit_seconds ?? null) : undefined
   } catch (err) {
@@ -590,15 +621,19 @@ const loadAllQuestionDetails = async () => {
   await Promise.all(loadPromises)
 }
 
-const handleStartExam = async () => {
+// Never start over on top of saved progress without asking
+const chooseMode = (picked) => {
+  if (!savedAttempt.value) return handleStartExam(picked)
+  nextMode.value = picked
+  restartError.value = ''
+  confirmingRestart.value = picked !== savedAttempt.value.mode
+  showResumePrompt.value = true
+}
+
+const handleStartExam = async (picked) => {
   if (!exam.value || starting.value) return
 
-  // Never start over on top of saved progress without asking
-  if (savedAttempt.value) {
-    confirmingRestart.value = false
-    showResumePrompt.value = true
-    return
-  }
+  mode.value = picked
 
   starting.value = true
   quizMessage.value = ''
@@ -629,6 +664,7 @@ const launchQuiz = () => {
 // Restore the saved attempt's answers, position, attempt id and time used
 const applySavedAttempt = () => {
   const saved = savedAttempt.value
+  mode.value = saved.mode
   userAnswers.value = { ...saved.answers }
   flaggedQuestions.value = new Set(saved.flagged)
   currentQuestionIndex.value = saved.currentIndex
@@ -680,11 +716,19 @@ const restartAttempt = async () => {
   showResumePrompt.value = false
   confirmingRestart.value = false
   userAnswers.value = {}
-  await handleStartExam()
+  await handleStartExam(nextMode.value)
 }
 
 const selectAnswer = (optionId) => {
   if (!isQuizActive.value) return
+  if (mode.value === 'practice') {
+    // The answer is shown at once, so the first choice stands
+    if (userAnswers.value[currentQuestionIndex.value] != null) return
+    if (!currentQuestionOptions.value.find((opt) => opt.id === optionId)?.is_correct) {
+      examService.recordAnswer({ question: currentQuestion.value.question, is_correct: false })
+        .catch((err) => console.warn('Could not add the question to 錯題本', err))
+    }
+  }
   userAnswers.value[currentQuestionIndex.value] = optionId
   persistExamState()
 }
@@ -723,11 +767,16 @@ const toggleFlag = () => {
 }
 
 const handleSubmitExam = async () => {
-  if (!confirm('確定要提交答案嗎？')) return
+  const left = totalQuestions.value - answeredQuestionsSet.value.size
+  const message = left ? `還有 ${left} 題沒寫，` : ''
+  if (mode.value === 'practice') {
+    if (left && !confirm(`${message}要結束練習嗎？`)) return
+  } else if (!confirm(`${message}確定要交卷嗎？`)) return
   await submitExam(false)
 }
 
 const submitExam = async (autoSubmit = false) => {
+  const isPractice = mode.value === 'practice'
   pauseClock()
   isQuizActive.value = false
   // Graded from here on: no longer an unfinished attempt, even if saving the result fails.
@@ -739,11 +788,13 @@ const submitExam = async (autoSubmit = false) => {
   lastSavedAt.value = null
 
   let correct = 0
-  const total = totalQuestions.value
+  // Practice can stop anywhere: only the questions answered count
+  const total = isPractice ? answeredQuestionsSet.value.size : totalQuestions.value
   const results = []
   const wrongQuestionIds = []
   
   exam.value.exam_questions.forEach((eq, index) => {
+    if (isPractice && userAnswers.value[index] == null) return
     const qId = eq.question
     const questionData = questionDetails.value[qId]
     
@@ -794,8 +845,19 @@ const submitExam = async (autoSubmit = false) => {
   }
   
   // Show results immediately (don't wait for backend)
-  showResults.value = true
-  quizMessage.value = autoSubmit ? '時間到！測驗已自動提交' : '測驗已提交'
+  showResults.value = total > 0 // nothing answered in practice: back to the start
+  window.scrollTo({ top: 0, behavior: 'instant' })
+
+  // Practice leaves no result: close its attempt so it is no longer offered as unfinished
+  if (isPractice) {
+    quizMessage.value = total > 0 ? '練習結束，這次不會記成績' : ''
+    if (submittedAttemptId.value) {
+      examService.abandonExamAttempt(submittedAttemptId.value)
+        .catch((err) => console.warn('Could not close the practice attempt', err))
+    }
+    return
+  }
+  quizMessage.value = autoSubmit ? '時間到，已自動交卷' : '已交卷'
   
   // Save results to backend in background (non-blocking)
   saveResultsToBackend()
@@ -807,7 +869,7 @@ const submitExam = async (autoSubmit = false) => {
 const ensureSubmittedAttempt = async () => {
   if (submittedAttemptId.value) return
   try {
-    const { data } = await examService.startExamAttempt(exam.value.id)
+    const { data } = await examService.startExamAttempt(exam.value.id, 'mock')
     submittedAttemptId.value = data?.id || null
   } catch (err) {
     console.warn('Could not open a server attempt for the result', err)
@@ -868,7 +930,7 @@ const handleRetakeExam = () => {
   examResults.value = null
   userAnswers.value = {}
   quizMessage.value = ''
-  handleStartExam()
+  handleStartExam(mode.value)
 }
 
 const goBack = () => {
@@ -942,6 +1004,7 @@ const persistExamState = () => {
     attemptId: attemptId.value,
     userId: currentUserId.value,
     writerId,
+    mode: mode.value,
     timeLimitSeconds: attemptTimeLimitSeconds.value
   })
   if (savedAt) lastSavedAt.value = savedAt
@@ -1152,6 +1215,61 @@ defineExpose({
   padding: 12px 16px;
   border-radius: 8px;
   font-weight: 500;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.mode:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.mode:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.mode:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mode > .bi {
+  color: var(--primary-text);
+  font-size: 22px;
+}
+
+.mode-text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+
+.mode-name {
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
 }
 
 /* Testing Interface */
