@@ -42,14 +42,14 @@ async function pick(kind, event) {
     const pages = await readPdf(file)
     if (kind === 'questions') {
       const { questions: found, ...meta } = parseQuestions(pages)
-      if (!found.length) throw new Error('這份 PDF 裡沒有找到選擇題。請確認是考選部的試題檔，不是掃描圖片。')
+      if (!found.length) throw new Error('這份 PDF 裡沒有找到選擇題。請確認是官方的試題檔，不是掃描圖片。')
       questions.value = found
       paper.value = meta
       editing.value = -1
       saved.value = 0
     } else {
       const parsed = parseAnswers(pages)
-      if (!parsed.answers.length) throw new Error('這份 PDF 裡沒有找到答案。請確認是考選部的測驗題答案檔。')
+      if (!parsed.answers.length) throw new Error('這份 PDF 裡沒有找到答案。請確認是官方的測驗題答案檔。')
       answers.value = parsed
     }
     names.value[kind] = file.name
@@ -91,7 +91,7 @@ onBeforeRouteLeave(() => !unsaved() || window.confirm('題目還沒存完，確�
 <template>
   <div class="page">
     <h1>匯入考卷</h1>
-    <p class="muted intro">從考選部下載同一科的「試題」和「答案」PDF。有更正答案時，請用更正後的版本。</p>
+    <p class="muted intro">從考選部或觀光署下載同一科的「試題」和「答案」PDF。有更正答案時，請用更正後的版本。</p>
 
     <div class="files">
       <label v-for="f in [{ kind: 'questions', label: '試題 PDF' }, { kind: 'answers', label: '答案 PDF' }]" :key="f.kind" class="file sheet">

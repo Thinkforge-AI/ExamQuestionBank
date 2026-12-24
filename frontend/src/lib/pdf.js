@@ -93,20 +93,18 @@ const half = (t) => t.replace(/[\uff21-\uff25\uff03]/g, c => String.fromCharCode
 export function parseAnswers(pages) {
   const cells = []
   let all = ''
-  for (const page of pages) {
-    for (const line of readingOrder(page)) {
-      for (const it of line) {
-        const text = half(it.text)
-        all += text
-        if (/^[A-E#](\s*[A-E#])*$/.test(text)) cells.push(...text.replace(/\s/g, ''))
-      }
-    }
+  for (const line of pages.flatMap(readingOrder)) {
+    const text = half(line.map(it => it.text).join('')).replace(/\s/g, '')
+    all += text
+    // 只收表格裡整列都是答案的。表頭說明「答案標註 # 者」和備註裡的 A、B 有時會自成一個片段，不能算進來
+    const row = text.replace(/^答案/, '')
+    if (all.includes('第1題') && /^[A-E#]+$/.test(row)) cells.push(...row)
   }
   const answers = cells.map(c => (c === '#' ? [] : ['ABCDE'.indexOf(c)]))
   const corrected = cells.flatMap((c, i) => (c === '#' ? [i + 1] : []))
 
   // 表頭也有一句「其更正內容詳見備註」，真正的備註是最後那段「備註：」
-  const parts = all.replace(/\s+/g, '').split(/備註[:\uff1a]/)
+  const parts = all.split(/備註[:\uff1a]/)
   const notes = parts.length > 1 ? parts.at(-1) : ''
   for (const m of notes.matchAll(/第([\d、,\uff0c及和]+)題(.*?)(?=第[\d、,\uff0c及和]+題|$)/g)) {
     const everyone = /一律給分|均給分|送分/.test(m[2]) && !/[A-E]/.test(m[2])

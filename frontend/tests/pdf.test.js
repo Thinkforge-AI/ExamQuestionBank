@@ -57,6 +57,15 @@ describe('答案', () => {
     expect(parseAnswers(pages)).toEqual({ answers: [[2], [0, 2], [0], [0, 1, 2, 3]], corrected: [2, 4] })
   })
 
+  it('觀光署的檔案把說明裡的「#」和備註裡的選項拆成單獨片段，也不會多算', () => {
+    const pages = table(['Ｃ', '#', 'Ａ'])
+    pages[0].push(
+      { x: 60, y: 820, text: '答案標註' }, { x: 120, y: 820, text: '#' }, { x: 140, y: 820, text: '者，表該題有更正答案，其更正內容詳見備註。' },
+      { x: 60, y: 700, text: '備註：第2題答' }, { x: 140, y: 700, text: 'Ａ' }, { x: 155, y: 700, text: '或' }, { x: 170, y: 700, text: 'Ｂ' }, { x: 185, y: 700, text: '者均給分' }
+    )
+    expect(parseAnswers(pages)).toEqual({ answers: [[2], [0, 1], [0]], corrected: [2] })
+  })
+
   it('備註看不懂時留空，讓人自己填', () => {
     const { answers } = parseAnswers(table(['A', '#', 'B']))
     expect(answers).toEqual([[0], [], [1]])

@@ -48,7 +48,7 @@ where email = '<信箱>';
 
 ## 匯入考卷
 
-1. 到[考選部考畢試題查詢平臺](https://wwwq.moex.gov.tw/exam/wFrmExamQandASearch.aspx)下載試題和答案。有「更正答案」就用更正版。
+1. 到[考選部考畢試題查詢平臺](https://wwwq.moex.gov.tw/exam/wFrmExamQandASearch.aspx)下載試題和答案；114 年起的導遊、領隊評量在[觀光署](https://register-exam.tad.gov.tw/tourism/ExamQandAh)。有「更正答案」就用更正版。
 2. 用管理員帳號開「管理題目」裡的「匯入考卷 PDF」，選兩個檔案。
 3. 看過標紅字的題目再匯入。圖片不會匯入；英文克漏字這種共用一段文章的題目，要自己把文章補進題幹。
 
