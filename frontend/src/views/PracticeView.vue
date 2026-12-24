@@ -19,7 +19,7 @@
                 <!-- Question List Tab Content -->
                 <div v-if="currentTab === 'questions'">
                     <QuestionList ref="questionListRef" mode="practice" :show-header="false" :show-mode-toggle="false"
-                        :show-source-filter="true" :tags="tagOptions" :facets="facets" :search-results="searchResults"
+                        :show-source-filter="true" :tags="tagOptions" :facets="facets" :search-results="questionsForList"
                         :search-loading="isSearching" :total-search-count="searchTotalCount"
                         :external-filters="searchFilters" :search-page="searchPage"
                         :search-page-size-value="searchPageSize" @search-questions="handleQuestionListSearch"
@@ -42,6 +42,14 @@
                             </button>
                             <button class="toolbar-btn toolbar-btn-main" @click="batchPractice">
                                 <i class="bi bi-play-fill" aria-hidden="true"></i> 開始練習
+                            </button>
+                        </template>
+                        <template #item-actions="{ item }">
+                            <button class="btn btn-icon" :class="{ on: item.is_bookmarked }"
+                                :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                @click="toggleBookmark(item)">
+                                <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
                             </button>
                         </template>
 
@@ -150,6 +158,12 @@
                                 <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
                             <button class="btn btn-icon" title="標記為已複習" aria-label="標記為已複習" @click="markReviewed(item.id)"><i class="bi bi-check2"></i></button>
+                            <button class="btn btn-icon" :class="{ on: item.is_bookmarked }"
+                                :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                @click="toggleBookmark(item)">
+                                <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
+                            </button>
                         </template>
                     </QuestionList>
                 </section>
@@ -186,7 +200,12 @@
                                 @click="toggleFlashcard(item)">
                                 <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
-                            <button class="btn btn-icon" title="取消收藏" aria-label="取消收藏" @click="removeBookmark(item.question)"><i class="bi bi-bookmark-x"></i></button>
+                            <button class="btn btn-icon" :class="{ on: item.is_bookmarked }"
+                                :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
+                                @click="toggleBookmark(item)">
+                                <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
+                            </button>
                         </template>
                     </QuestionList>
                 </section>
@@ -476,29 +495,21 @@ const availableMockExamCount = computed(() => {
     return questionIds.size
 })
 
-// Computed: transform wrongQuestions for QuestionList component
-const wrongQuestionsForList = computed(() => {
-    return wrongQuestions.value.map(wq => ({
-        ...wq,
-        id: wq.id,
-        content: wq.question_content,
-        question_content: wq.question_content,
-        question_subject: wq.question_subject,
-        subject: wq.question_subject
-    }))
+// 題目本身不帶個人狀態，收藏和快閃卡要自己對
+const bookmarkedIds = computed(() => new Set(bookmarks.value.map(bm => bm.question)))
+const flashcardIds = ref(new Set())
+const withStatus = (item, questionId) => ({
+    ...item,
+    is_bookmarked: bookmarkedIds.value.has(questionId),
+    is_in_flashcard: flashcardIds.value.has(questionId)
 })
+const questionsForList = computed(() => searchResults.value.map(q => withStatus(q, q.id)))
+
+// Computed: transform wrongQuestions for QuestionList component
+const wrongQuestionsForList = computed(() => wrongQuestions.value.map(wq => withStatus(wq, wq.question)))
 
 // Computed: transform bookmarks for QuestionList component
-const bookmarksForList = computed(() => {
-    return bookmarks.value.map(bm => ({
-        ...bm,
-        id: bm.id,
-        content: bm.question_content,
-        question_content: bm.question_content,
-        question_subject: bm.question_subject,
-        subject: bm.question_subject
-    }))
-})
+const bookmarksForList = computed(() => bookmarks.value.map(bm => withStatus(bm, bm.question)))
 
 // Handler for wrong questions list selected IDs
 const handleWrongSelectedIds = (ids) => {
@@ -583,6 +594,14 @@ const batchRemoveBookmarks = async (selectedIds) => {
 }
 
 const getLabel = (order) => String.fromCharCode(64 + (order || 1))
+
+const loadFlashcardIds = async () => {
+    try {
+        flashcardIds.value = new Set((await flashcardService.getFlashcards()).map(card => card.question))
+    } catch (err) {
+        console.error('載入快閃卡狀態失敗:', err)
+    }
+}
 
 const loadData = async () => {
     loadingExams.value = true
@@ -906,10 +925,7 @@ const batchAddToFlashcard = async () => {
 
     try {
         // Filter out questions that are already in flashcard
-        const questionsToAdd = selectedQuestionIds.value.filter(id => {
-            const question = searchResults.value.find(q => q.id === id)
-            return !question?.is_in_flashcard
-        })
+        const questionsToAdd = selectedQuestionIds.value.filter(id => !flashcardIds.value.has(id))
 
         if (questionsToAdd.length === 0) {
             alert('選取的題目已全部在快閃卡中！')
@@ -926,11 +942,7 @@ const batchAddToFlashcard = async () => {
         }
         alert(message)
         clearSelection()
-
-        // Refresh search results to update flashcard status
-        if (searchResults.value.length > 0) {
-            searchQuestions(searchPage.value)
-        }
+        loadFlashcardIds()
     } catch (e) {
         console.error('Batch add to flashcard failed:', e)
         alert('加入快閃卡失敗')
@@ -942,10 +954,7 @@ const batchAddToBookmark = async () => {
 
     try {
         // Filter out questions that are already bookmarked
-        const questionsToAdd = selectedQuestionIds.value.filter(id => {
-            const question = searchResults.value.find(q => q.id === id)
-            return !question?.is_bookmarked
-        })
+        const questionsToAdd = selectedQuestionIds.value.filter(id => !bookmarkedIds.value.has(id))
 
         if (questionsToAdd.length === 0) {
             alert('選取的題目已全部在收藏中！')
@@ -965,11 +974,6 @@ const batchAddToBookmark = async () => {
         }
         alert(message)
         clearSelection()
-
-        // Refresh search results to update bookmark status
-        if (searchResults.value.length > 0) {
-            searchQuestions(searchPage.value)
-        }
     } catch (e) {
         console.error('Batch add to bookmark failed:', e)
         alert('加入收藏失敗')
@@ -1328,11 +1332,7 @@ const startSingleQuiz = (question) => {
 const addToFlashcard = async (questionId) => {
     try {
         await flashcardService.createFlashcard({ question: questionId })
-        // Refresh data to update is_in_flashcard status
-        const bookmarkRes = await examStore.getBookmarks().catch(() => ({ data: [] }))
-        bookmarks.value = bookmarkRes.data || []
-        const wrongRes = await examStore.getWrongQuestions().catch(() => ({ data: [] }))
-        wrongQuestions.value = wrongRes.data || []
+        await loadFlashcardIds()
     } catch (e) {
         const errorMsg = e.message || ''
         if (errorMsg.includes('已') || errorMsg.includes('already')) {
@@ -1351,11 +1351,7 @@ const removeFromFlashcard = async (questionId) => {
         const flashcard = flashcards.find(fc => fc.question === questionId)
         if (flashcard) {
             await flashcardService.deleteFlashcard(flashcard.id)
-            // Refresh data to update is_in_flashcard status
-            const bookmarkRes = await examStore.getBookmarks().catch(() => ({ data: [] }))
-            bookmarks.value = bookmarkRes.data || []
-            const wrongRes = await examStore.getWrongQuestions().catch(() => ({ data: [] }))
-            wrongQuestions.value = wrongRes.data || []
+            await loadFlashcardIds()
         } else {
             alert('找不到對應的快閃卡')
         }
@@ -1392,12 +1388,19 @@ const markReviewed = async (wrongQuestionId) => {
     }
 }
 
-const removeBookmark = async (questionId) => {
+const toggleBookmark = async (item) => {
+    const questionId = item.question || item.id
     try {
-        await examStore.removeBookmark(questionId)
-        bookmarks.value = bookmarks.value.filter(bm => bm.question !== questionId)
+        if (item.is_bookmarked) {
+            await examStore.removeBookmark(questionId)
+            bookmarks.value = bookmarks.value.filter(bm => bm.question !== questionId)
+        } else {
+            await examStore.addBookmark(questionId)
+            bookmarks.value = (await examStore.getBookmarks()).data
+        }
     } catch (e) {
-        console.error('Failed to remove bookmark:', e)
+        console.error('Failed to update bookmark:', e)
+        alert(item.is_bookmarked ? '取消收藏失敗' : '加入收藏失敗')
     }
 }
 
@@ -1421,6 +1424,7 @@ onMounted(() => {
     loadData()
     loadTags()
     loadFacets()
+    loadFlashcardIds()
     // The initial question search is driven by the route watcher above.
 })
 </script>

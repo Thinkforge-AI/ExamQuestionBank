@@ -134,6 +134,14 @@ const requireUser = async () => {
   return user
 }
 
+// 錯題和收藏的列表都用這組欄位名稱；資料庫回來的是 content、subject
+const withQuestionFields = (row, questionId) => ({
+  ...row,
+  question: questionId,
+  question_content: row.content,
+  question_subject: row.subject
+})
+
 const examService = {
   // Get all available exams (published + user's own)
   async getExams(params = {}) {
@@ -413,7 +421,8 @@ const examService = {
   async getWrongQuestions() {
     const { data, error } = await supabase.rpc('get_wrong_questions')
     if (error) throw new Error(error.message)
-    return { data: data || [] }
+    // 標記過「已複習」的不再列出，再答錯時會重新出現
+    return { data: (data || []).filter((row) => !row.reviewed).map((row) => withQuestionFields(row, row.question_id)) }
   },
 
   // Mark wrong question as reviewed (table fallback: no RPC available)
@@ -478,7 +487,7 @@ const examService = {
   async getBookmarks() {
     const { data, error } = await supabase.rpc('get_bookmarks')
     if (error) throw new Error(error.message)
-    return { data: data || [] }
+    return { data: (data || []).map((row) => withQuestionFields(row, row.id)) }
   },
 
   // Add bookmark (table fallback: no RPC available)

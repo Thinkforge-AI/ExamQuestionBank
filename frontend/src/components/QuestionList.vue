@@ -170,7 +170,6 @@
           <div class="question-meta">
             <span v-for="text in getMeta(item)" :key="text">{{ text }}</span>
             <slot name="item-extra-badges" :item="item"></slot>
-            <span v-if="item.is_bookmarked"><i class="bi bi-bookmark-fill" aria-hidden="true"></i> 已收藏</span>
             <span v-if="item.is_in_flashcard"><i class="bi bi-card-text" aria-hidden="true"></i> 快閃卡</span>
           </div>
         </div>
