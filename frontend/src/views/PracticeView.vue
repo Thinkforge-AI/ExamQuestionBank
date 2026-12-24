@@ -12,7 +12,7 @@
                         <p>點題目加進考卷，換篩選或換頁都會保留</p>
                     </div>
                 </header>
-                <div v-else class="page-top">
+                <div v-else-if="!openedDeck" class="page-top">
                     <nav class="tabs" aria-label="練習內容">
                         <button v-for="tab in TABS" :key="tab.key" :class="{ active: currentTab === tab.key }"
                             :aria-current="currentTab === tab.key ? 'page' : undefined" @click="setTab(tab.key)">
@@ -107,7 +107,8 @@
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
                     <div v-else-if="!practiceExams.length" class="empty">目前尚無考卷</div>
-                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" @open="viewExam" />
+                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :deck="openedDeck"
+                        :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck" />
                 </section>
 
                 <!-- Wrong Questions Tab -->
@@ -338,6 +339,12 @@ const tagStore = useTagStore()
 const currentTab = computed(() => {
     const t = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
     return ['questions', 'wrong', 'bookmarks'].includes(t) ? t : 'exams'
+})
+// 打開的是哪個類科的卡片，寫在網址裡，上一頁才回得去
+const openedDeck = computed(() => (currentTab.value === 'exams' && String(route.query.deck || '')) || '')
+const openDeck = (target) => router.push({
+    path: '/practice',
+    query: target ? { deck: target.deck, year: target.year || undefined } : {}
 })
 const isBuilding = computed(() => currentTab.value === 'questions')
 
