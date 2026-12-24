@@ -469,20 +469,39 @@ onMounted(async () => {
 
 /* Features Section */
 .features-section {
-  padding: 70px 0;
+  /* 和第一屏一樣撐滿畫面，卡片跟著螢幕變高 */
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding: 64px 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
+}
+
+.features-section .container {
+  width: 100%;
+  max-width: 1440px;
+  padding: 0 clamp(16px, 4vw, 64px);
+}
+
+.features-section .section-title {
+  font-size: clamp(28px, 3vw, 40px);
+  margin-bottom: clamp(28px, 5vh, 56px);
 }
 
 .features-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(clamp(200px, 30vh, 340px), auto);
   gap: 20px;
 }
 
 .feature-card {
+  display: flex;
+  flex-direction: column;
   text-align: left;
-  padding: 28px 22px;
+  padding: 28px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -506,7 +525,8 @@ onMounted(async () => {
   border-radius: 12px;
   display: grid;
   place-items: center;
-  margin-bottom: 14px;
+  /* 圖示在上、文字貼底 */
+  margin-bottom: auto;
   font-size: 20px;
   transition: transform 0.3s ease;
 }
@@ -553,7 +573,8 @@ onMounted(async () => {
 }
 
 .feature-card h3 {
-  font-size: 17px;
+  margin-top: 20px;
+  font-size: 19px;
   font-weight: 700;
   margin-bottom: 8px;
   color: var(--text-primary);
@@ -561,8 +582,9 @@ onMounted(async () => {
 
 .feature-card p {
   color: var(--text-secondary);
+  margin: 0;
   line-height: 1.6;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 /* Responsive */
@@ -582,6 +604,7 @@ onMounted(async () => {
 
 @media (max-width: 1024px) {
   .features-grid {
+    grid-auto-rows: minmax(180px, auto);
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -597,6 +620,8 @@ onMounted(async () => {
 
   .features-grid {
     grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+    gap: 12px;
   }
 }
 
