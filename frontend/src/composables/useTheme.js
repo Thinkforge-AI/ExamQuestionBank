@@ -60,6 +60,12 @@ const setPreference = (mode) => {
   apply(true)
 }
 
+// 切換深淺。切到和裝置一樣時改回「系統」，之後就會跟著裝置變
+const toggle = () => {
+  const dark = resolved.value !== 'dark'
+  setPreference(dark === systemDark.value ? 'system' : dark ? 'dark' : 'light')
+}
+
 export const initTheme = () => apply(false)
 
 export function useTheme() {
@@ -67,6 +73,7 @@ export function useTheme() {
     preference,
     resolved,
     isDark: computed(() => resolved.value === 'dark'),
-    setPreference
+    setPreference,
+    toggle
   }
 }

@@ -2,11 +2,11 @@
 import { useTheme } from '@/composables/useTheme'
 
 defineProps({
-  // Stretch the three options across the container (mobile drawer).
+  // 手機選單：三個選項攤開。預設是一顆圖示，按了直接切換深淺。
   block: { type: Boolean, default: false }
 })
 
-const { preference, setPreference } = useTheme()
+const { preference, isDark, setPreference, toggle } = useTheme()
 
 const options = [
   { value: 'light', label: '淺色', icon: 'bi-sun' },
@@ -16,7 +16,17 @@ const options = [
 </script>
 
 <template>
-  <div class="theme-toggle" :class="{ block }" role="group" aria-label="外觀">
+  <button
+    v-if="!block"
+    type="button"
+    class="theme-icon"
+    :aria-label="isDark ? '切換成淺色' : '切換成深色'"
+    :title="isDark ? '切換成淺色' : '切換成深色'"
+    @click="toggle"
+  >
+    <i :class="['bi', isDark ? 'bi-sun' : 'bi-moon']" aria-hidden="true"></i>
+  </button>
+  <div v-else class="theme-toggle" role="group" aria-label="外觀">
     <button
       v-for="option in options"
       :key="option.value"
@@ -34,8 +44,28 @@ const options = [
 </template>
 
 <style scoped>
+.theme-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.theme-icon:hover {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
 .theme-toggle {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
   gap: 2px;
   padding: 3px;
   background: var(--surface-muted);
@@ -43,31 +73,20 @@ const options = [
   border-radius: 10px;
 }
 
-.theme-toggle.block {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 100%;
-}
-
 .theme-option {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
+  height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.block .theme-option {
-  height: 44px;
   font-size: 14px;
+  cursor: pointer;
 }
 
 .theme-option:hover {
