@@ -3,7 +3,16 @@
         <!-- Main Content Panel -->
         <div class="main-panel">
             <div class="container">
-                <div class="page-top">
+                <header v-if="isBuilding" class="build-head">
+                    <button type="button" class="back-button" aria-label="回到考卷" title="回到考卷" @click="setTab('exams')">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    </button>
+                    <div>
+                        <h1>自訂考卷</h1>
+                        <p>勾選要放進考卷的題目，換篩選或換頁都會保留</p>
+                    </div>
+                </header>
+                <div v-else class="page-top">
                     <nav class="tabs" aria-label="練習內容">
                         <button v-for="tab in TABS" :key="tab.key" :class="{ active: currentTab === tab.key }"
                             :aria-current="currentTab === tab.key ? 'page' : undefined" @click="setTab(tab.key)">
@@ -11,37 +20,31 @@
                             <span v-if="tabCounts[tab.key]" class="tab-count">{{ tabCounts[tab.key] }}</span>
                         </button>
                     </nav>
-                    <button class="mock-exam-button" @click="openMockExamDialog">
-                        <i class="bi bi-stopwatch" aria-hidden="true"></i> 模擬考
-                    </button>
+                    <div class="page-actions">
+                        <button class="page-action" @click="setTab('questions')">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> 自訂考卷
+                        </button>
+                        <button class="page-action page-action-main" @click="openMockExamDialog">
+                            <i class="bi bi-stopwatch" aria-hidden="true"></i> 模擬考
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Question List Tab Content -->
-                <div v-if="currentTab === 'questions'">
-                    <QuestionList ref="questionListRef" mode="practice" :show-header="false" :show-mode-toggle="false"
-                        :show-source-filter="true" :tags="tagOptions" :facets="facets" :search-results="questionsForList"
-                        :search-loading="isSearching" :total-search-count="searchTotalCount"
-                        :external-filters="searchFilters" :search-page="searchPage"
-                        :search-page-size-value="searchPageSize" @search-questions="handleQuestionListSearch"
-                        @load-tags="loadTags" @update:selected-ids="handleSelectedIdsChange"
-                        start-label=""
-                        @item-action="handleQuestionItemAction" @start="startFromList">
-                        <!-- Custom toolbar buttons for practice mode -->
-                        <template #toolbar-buttons="{ selectedIds, clearSelection }">
-                            <button class="toolbar-btn" title="加入收藏" aria-label="加入收藏" @click="batchAddToBookmark">
-                                <i class="bi bi-bookmark" aria-hidden="true"></i> <span>加入收藏</span>
+                <!-- 自訂考卷：挑題目。KeepAlive 讓切走再回來時，勾選的題目還在 -->
+                <KeepAlive>
+                    <QuestionList v-if="isBuilding" ref="questionListRef" mode="practice" click-to-select
+                        :show-header="false" :show-mode-toggle="false" :tags="tagOptions" :facets="facets"
+                        :search-results="questionsForList" :search-loading="isSearching"
+                        :total-search-count="searchTotalCount" :external-filters="searchFilters"
+                        :search-page="searchPage" :search-page-size-value="searchPageSize"
+                        @search-questions="handleQuestionListSearch" @load-tags="loadTags"
+                        @update:selected-ids="handleSelectedIdsChange">
+                        <template #toolbar-buttons>
+                            <button class="toolbar-btn" title="加入現有考卷" aria-label="加入現有考卷" @click="openAddToExamModal">
+                                <i class="bi bi-file-earmark-plus" aria-hidden="true"></i> <span>加入現有考卷</span>
                             </button>
-                            <button class="toolbar-btn" title="存成快閃卡" aria-label="存成快閃卡" @click="batchAddToFlashcard">
-                                <i class="bi bi-card-text" aria-hidden="true"></i> <span>存成快閃卡</span>
-                            </button>
-                            <button class="toolbar-btn" title="加入考卷" aria-label="加入考卷" @click="openAddToExamModal">
-                                <i class="bi bi-file-earmark-plus" aria-hidden="true"></i> <span>加入考卷</span>
-                            </button>
-                            <button v-if="searchFilters.source === 'wrong'" class="toolbar-btn" title="標記為已複習" aria-label="標記為已複習" @click="batchMarkReviewed">
-                                <i class="bi bi-check2" aria-hidden="true"></i> <span>標記為已複習</span>
-                            </button>
-                            <button class="toolbar-btn toolbar-btn-main" @click="batchPractice">
-                                <i class="bi bi-play-fill" aria-hidden="true"></i> 開始練習
+                            <button class="toolbar-btn toolbar-btn-main" @click="openCreateExam">
+                                <i class="bi bi-check2" aria-hidden="true"></i> 建立考卷
                             </button>
                         </template>
                         <template #item-actions="{ item }">
@@ -52,9 +55,8 @@
                                 <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
                             </button>
                         </template>
-
                     </QuestionList>
-                </div>
+                </KeepAlive>
 
                 <!-- Quiz Mode -->
                 <div v-if="quizMode" class="quiz-panel">
@@ -112,8 +114,13 @@
                                 <div class="exam-info">
                                     <div class="exam-name">{{ exam.title }}</div>
                                     <div class="exam-meta">{{ exam.meta }}</div>
+                                    <div v-if="exam.progress" class="exam-progress" :class="{ open: exam.open }">
+                                        <span class="exam-bar" aria-hidden="true"><span :style="{ width: exam.percent + '%' }"></span></span>
+                                        {{ exam.progress }}
+                                    </div>
                                 </div>
-                                <button class="btn btn-primary" @click="viewExam(exam.id)">開始測驗</button>
+                                <button class="exam-button" :class="{ main: exam.open }"
+                                    :aria-label="`${exam.action}：${exam.title}`" @click="viewExam(exam.id)">{{ exam.action }}</button>
                             </div>
                         </div>
                     </div>
@@ -274,11 +281,44 @@
             </div>
         </div>
 
+        <ToastMessage ref="toast" />
+
+        <!-- 替挑好的題目取名，建立考卷 -->
+        <div v-if="showCreateExam" class="mock-exam-overlay" @click.self="showCreateExam = false" @keydown.esc="showCreateExam = false">
+            <form class="mock-exam-dialog" role="dialog" aria-modal="true" aria-labelledby="create-exam-title" @submit.prevent="createExam">
+                <div class="dialog-header">
+                    <h3 id="create-exam-title">建立考卷</h3>
+                    <button type="button" class="btn-close" aria-label="關閉" @click="showCreateExam = false">×</button>
+                </div>
+                <div class="dialog-body">
+                    <label class="create-field">
+                        名稱
+                        <input ref="examNameInput" v-model.trim="newExam.name" type="text" maxlength="200" required>
+                    </label>
+                    <fieldset class="create-field">
+                        <legend>作答時間</legend>
+                        <div class="count-options">
+                            <button v-for="minutes in TIME_LIMITS" :key="minutes" type="button" class="count-btn"
+                                :class="{ active: newExam.timeLimit === minutes }" :aria-pressed="newExam.timeLimit === minutes"
+                                @click="newExam.timeLimit = minutes">{{ minutes ? `${minutes} 分鐘` : '不限時' }}</button>
+                        </div>
+                    </fieldset>
+                    <p v-if="createError" class="no-questions-warning" role="alert">{{ createError }}</p>
+                </div>
+                <div class="dialog-footer">
+                    <button type="button" class="btn btn-secondary" @click="showCreateExam = false">取消</button>
+                    <button type="submit" class="btn btn-primary" :disabled="isCreatingExam || !newExam.name">
+                        {{ isCreatingExam ? '建立中…' : `建立考卷（${selectedQuestionIds.length} 題）` }}
+                    </button>
+                </div>
+            </form>
+        </div>
+
         <!-- Add to Exam Dialog -->
         <div v-if="showAddToExamModal" class="mock-exam-overlay" @click.self="closeAddToExamModal">
             <div class="mock-exam-dialog">
                 <div class="dialog-header">
-                    <h3>加入考卷</h3>
+                    <h3>加入現有考卷</h3>
                     <button class="btn-close" @click="closeAddToExamModal" aria-label="關閉">×</button>
                 </div>
                 <div class="dialog-body">
@@ -290,7 +330,7 @@
                     </div>
 
                     <div v-else-if="userExamsForAdd.length === 0" class="no-exams-warning">
-                        <p>您目前沒有可加入題目的考卷</p>
+                        <p>你還沒有自己的考卷，關掉這裡後按「建立考卷」就能新增一份</p>
                     </div>
 
                     <div v-else class="exam-select-list">
@@ -307,14 +347,6 @@
                 <div class="dialog-footer">
                     <button class="btn btn-secondary" @click="closeAddToExamModal">取消</button>
                     <div class="dialog-footer-right">
-                        <button class="btn btn-outline" @click="goToCreateExamWithQuestions">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2">
-                                <line x1="12" y1="5" x2="12" y2="19"></line>
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                            </svg>
-                            建立新考卷
-                        </button>
                         <button class="btn btn-primary" @click="batchAddToExams"
                             :disabled="selectedExamIds.length === 0 || isAddingToExam">
                             <span v-if="isAddingToExam">加入中...</span>
@@ -331,9 +363,11 @@
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useExamStore } from '@/stores/examStore'
+import examService from '@/services/examService'
 import questionService from '@/services/questionService'
 import flashcardService from '@/services/flashcardService'
 import { useTagStore } from '@/stores/tagStore'
+import ToastMessage from '@/components/common/ToastMessage.vue'
 import QuestionList from '@/components/QuestionList.vue'
 import QuestionFilterPanel from '@/components/common/QuestionFilterPanel.vue'
 import PaginationControl from '@/components/common/PaginationControl.vue'
@@ -345,12 +379,12 @@ const router = useRouter()
 const route = useRoute()
 const examStore = useExamStore()
 const tagStore = useTagStore()
-// route-based tab, default to exams
+// 分頁寫在網址裡，預設是考卷。tab=questions 是自訂考卷的挑題畫面
 const currentTab = computed(() => {
-    const t = route.query.tab
-    if (Array.isArray(t)) return t[0] || 'questions'
-    return t || 'questions'
+    const t = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
+    return ['questions', 'wrong', 'bookmarks'].includes(t) ? t : 'exams'
 })
+const isBuilding = computed(() => currentTab.value === 'questions')
 
 // Focus question ID from route query (used to highlight a specific question)
 const focusQuestionId = computed(() => {
@@ -360,20 +394,24 @@ const focusQuestionId = computed(() => {
 })
 
 const TABS = [
-    { key: 'questions', name: '題目' },
-    { key: 'exams', name: '歷屆考卷' },
+    { key: 'exams', name: '考卷' },
     { key: 'wrong', name: '錯題本' },
     { key: 'bookmarks', name: '收藏' }
 ]
 const tabCounts = computed(() => ({ wrong: wrongQuestions.value.length, bookmarks: bookmarks.value.length }))
 
 const setTab = (tab) => {
-    router.push({ path: '/practice', query: { ...route.query, tab } })
+    router.push({ path: '/practice', query: tab === 'exams' ? {} : { tab } })
 }
+const toast = ref(null)
+const notify = (text, options) => toast.value?.show(text, options)
+const notifyError = (text) => notify(text, { error: true })
+
 const stats = reactive({ total_bank: 0, total_answered: 0, accuracy: 0, exam_count: 0, wrong_count: 0 })
 
 // Data
 const practiceExams = ref([])
+const myExams = ref([]) // 自己建立或寫過的考卷，帶著成績和未寫完的進度
 const wrongQuestions = ref([])
 const bookmarks = ref([])
 const loadingExams = ref(false)
@@ -399,7 +437,6 @@ const selectedQuestionIds = ref([])
 const tagOptions = ref([])
 const facets = ref(undefined)
 const searchResults = ref([])
-const showSearchResults = ref(false)
 const isSearching = ref(false)
 const searchPage = ref(1)
 const searchPageSize = ref(20)
@@ -456,7 +493,23 @@ const correctAnswerLabel = computed(() => {
 
 // 考卷依年度分組，新的在前。年度、類科和科目都寫在名稱裡，例如「114年 華語領隊人員-觀光資源概要」。
 // 沒公開的是自己組的考卷，另外放最後
+// 沒寫完的優先顯示進度，寫過的顯示上次成績
+const examStatus = (exam) => {
+    const { open_attempt: attempt, last_result: result } = exam || {}
+    const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0)
+    if (attempt) {
+        const { answered_count: done, question_count: total } = attempt
+        return { open: true, action: '繼續作答', percent: percent(done, total), progress: `已寫 ${done} / ${total} 題` }
+    }
+    if (result) {
+        const { correct_count: correct, total_count: total } = result
+        return { action: '再做一次', percent: percent(correct, total), progress: `上次 ${correct} / ${total} 題（${percent(correct, total)}%）` }
+    }
+    return { action: '開始作答' }
+}
+
 const examGroups = computed(() => {
+    const mine = new Map(myExams.value.map(exam => [exam.id, exam]))
     const groups = new Map()
     for (const exam of practiceExams.value) {
         const [, year, rest] = exam.name.match(/^\s*(\d{2,3})\s*年\s*(.+)$/) || []
@@ -467,7 +520,8 @@ const examGroups = computed(() => {
         groups.get(order).exams.push({
             id: exam.id,
             title: subject || (order > 0 ? rest : exam.name),
-            meta: [subject && category, `${exam.question_count || 0} 題`].filter(Boolean).join('，')
+            meta: [subject && category, `${exam.question_count || 0} 題`, exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'].filter(Boolean).join('，'),
+            ...examStatus(mine.get(exam.id))
         })
     }
     const list = [...groups.values()].sort((a, b) => b.order - a.order)
@@ -557,10 +611,10 @@ const batchMarkReviewedFromWrong = async (selectedIds) => {
         const promises = selectedIds.map(id => examStore.markWrongQuestionReviewed(id))
         await Promise.all(promises)
         wrongQuestions.value = wrongQuestions.value.filter(wq => !selectedIds.includes(wq.id))
-        alert(`成功標記 ${selectedIds.length} 題已複習！`)
+        notify(`已標記 ${selectedIds.length} 題為已複習`)
     } catch (e) {
         console.error('Batch mark reviewed failed:', e)
-        alert('標記失敗')
+        notifyError('標記失敗，請再試一次')
     }
 }
 
@@ -576,20 +630,14 @@ const batchBookmarkQuiz = (selectedIds) => {
 // Batch remove bookmarks
 const batchRemoveBookmarks = async (selectedIds) => {
     if (!selectedIds || selectedIds.length === 0) return
-    if (!confirm(`確定要移除 ${selectedIds.length} 個收藏嗎？`)) return
     try {
-        // Get question IDs from bookmark IDs
-        const questionIds = bookmarks.value
-            .filter(bm => selectedIds.includes(bm.id))
-            .map(bm => bm.question)
-        
-        const promises = questionIds.map(qid => examStore.removeBookmark(qid))
-        await Promise.all(promises)
+        const questionIds = bookmarks.value.filter(bm => selectedIds.includes(bm.id)).map(bm => bm.question)
+        await Promise.all(questionIds.map(qid => examStore.removeBookmark(qid)))
         bookmarks.value = bookmarks.value.filter(bm => !selectedIds.includes(bm.id))
-        alert(`成功移除 ${questionIds.length} 個收藏！`)
+        notifyUnbookmarked(questionIds)
     } catch (e) {
         console.error('Batch remove bookmarks failed:', e)
-        alert('移除失敗')
+        notifyError('取消收藏失敗，請再試一次')
     }
 }
 
@@ -609,14 +657,16 @@ const loadData = async () => {
     loadingBookmarks.value = true
 
     try {
-        const [statsRes, examsRes, wrongRes, bookmarkRes] = await Promise.all([
+        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes] = await Promise.all([
             examStore.getExamStats().catch(() => ({ data: {} })),
             examStore.getPracticeExams({ page_size: 100 }).catch(() => ({ data: [] })),
             examStore.getWrongQuestions().catch(() => ({ data: [] })),
-            examStore.getBookmarks().catch(() => ({ data: [] }))
+            examStore.getBookmarks().catch(() => ({ data: [] })),
+            examService.getMyExams().catch(() => ({ data: [] }))
         ])
         Object.assign(stats, statsRes.data || {})
         practiceExams.value = Array.isArray(examsRes.data) ? examsRes.data : examsRes.data?.results || []
+        myExams.value = myExamsRes.data
         wrongQuestions.value = wrongRes.data || []
         bookmarks.value = bookmarkRes.data || []
     } catch (e) {
@@ -654,7 +704,6 @@ const loadFacets = async () => {
 const PAGE_SIZES = [10, 20, 50, 100]
 const DEFAULT_PAGE_SIZE = 20
 const SOURCES = ['all', 'wrong', 'bookmark']
-const RETURN_KEY = 'practice:return-to'
 
 const firstQuery = (value) => (Array.isArray(value) ? value[0] : value) ?? ''
 
@@ -702,32 +751,9 @@ const navigateSearch = (state) => {
         searchQuestions(state.page)
         return
     }
-    router.push({ path: '/practice', query })
-}
-
-// Remember which question the user opened so returning lands on it again.
-const rememberReturnPosition = (questionId) => {
-    try {
-        sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path: route.fullPath, id: questionId }))
-    } catch {
-        // Storage unavailable: the page still restores via the URL, just not the scroll position.
-    }
-}
-
-const restoreReturnPosition = async () => {
-    let saved = null
-    try {
-        saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) || 'null')
-    } catch {
-        return
-    }
-    if (!saved || saved.path !== route.fullPath) return
-    sessionStorage.removeItem(RETURN_KEY)
-    await nextTick()
-    const el = document.querySelector(`.search-question-item[data-question-id="${CSS.escape(String(saved.id))}"]`)
-    if (!el) return
-    el.scrollIntoView({ block: 'center' })
-    el.querySelector('.question-open')?.focus({ preventScroll: true })
+    // 邊打字邊搜尋時不要每次都留一筆上一頁紀錄
+    const onlyKeyword = searchStateKey({ ...current, page: 1 }) === searchStateKey({ ...parseSearchQuery(query), page: 1, search: current.search })
+    router[onlyKeyword && current.search !== state.search ? 'replace' : 'push']({ path: '/practice', query })
 }
 
 // Search functions
@@ -735,7 +761,6 @@ let searchRequestId = 0
 const searchQuestions = async (page = 1) => {
     const requestId = ++searchRequestId
     isSearching.value = true
-    showSearchResults.value = true
     searchPage.value = page
 
     try {
@@ -775,9 +800,6 @@ const searchQuestions = async (page = 1) => {
             searchHasPrev.value = false
         }
 
-        // Reset selection on new search
-        if (page === 1) selectedQuestionIds.value = []
-
         // A stale link (e.g. ?page=40 after questions were removed): go to the last real page,
         // which is page 1 when nothing matches.
         const lastPage = Math.max(1, Math.ceil(searchTotalCount.value / searchPageSize.value))
@@ -785,8 +807,6 @@ const searchQuestions = async (page = 1) => {
             router.replace({ path: '/practice', query: { ...route.query, page: lastPage > 1 ? String(lastPage) : undefined } })
             return
         }
-
-        restoreReturnPosition()
     } catch (e) {
         if (requestId !== searchRequestId) return
         console.error('搜尋題目失敗:', e)
@@ -795,22 +815,6 @@ const searchQuestions = async (page = 1) => {
     } finally {
         if (requestId === searchRequestId) isSearching.value = false
     }
-}
-
-const resetSearch = () => {
-    searchFilters.value = {
-        subject: '',
-        difficulty: '',
-        search: '',
-        tags: [],
-        tag_mode: 'or',
-        source: 'all'
-    }
-    selectedQuestionIds.value = []
-    searchResults.value = []
-    showSearchResults.value = false
-    searchPage.value = 1
-    searchTotalCount.value = 0
 }
 
 // Handler functions for QuestionList component
@@ -865,188 +869,48 @@ const handleSelectedIdsChange = (ids) => {
     selectedQuestionIds.value = ids
 }
 
-const handleQuestionItemAction = (action, item) => {
-    if (action === 'practice') {
-        startSingleQuizFromSearch(item)
-    } else if (action === 'flashcard') {
-        addToFlashcard(item.id)
-        // Refresh search results to update flashcard status
-        searchQuestions(searchPage.value)
-    }
+const clearSelection = () => questionListRef.value?.clearSelection()
+
+// 用挑好的題目建立考卷，建好直接到作答頁
+const TIME_LIMITS = [0, 30, 60, 90, 120]
+const showCreateExam = ref(false)
+const isCreatingExam = ref(false)
+const createError = ref('')
+const newExam = reactive({ name: '', timeLimit: 0 })
+const examNameInput = ref(null)
+
+const openCreateExam = async () => {
+    const today = new Date()
+    Object.assign(newExam, { name: `自訂考卷 ${today.getMonth() + 1}/${today.getDate()}`, timeLimit: 0 })
+    createError.value = ''
+    showCreateExam.value = true
+    await nextTick()
+    examNameInput.value?.select()
 }
 
-const toggleCheck = (id) => {
-    const idx = selectedQuestionIds.value.indexOf(id)
-    if (idx === -1) {
-        selectedQuestionIds.value.push(id)
-    } else {
-        selectedQuestionIds.value.splice(idx, 1)
-    }
-}
-
-const isAllSelected = computed(() => {
-    if (searchResults.value.length === 0) return false
-    return searchResults.value.every(q => selectedQuestionIds.value.includes(q.id))
-})
-
-const toggleSelectAll = () => {
-    if (isAllSelected.value) {
-        // Deselect all visible
-        const visibleIds = searchResults.value.map(q => q.id)
-        selectedQuestionIds.value = selectedQuestionIds.value.filter(id => !visibleIds.includes(id))
-    } else {
-        // Select all visible
-        const visibleIds = searchResults.value.map(q => q.id)
-        const newIds = new Set([...selectedQuestionIds.value, ...visibleIds])
-        selectedQuestionIds.value = Array.from(newIds)
-    }
-}
-
-const clearSelection = () => {
-    selectedQuestionIds.value = []
-}
-
-// Batch practice selected questions
-const batchPractice = () => {
-    if (selectedQuestionIds.value.length === 0) {
-        alert('請先選擇題目')
-        return
-    }
-
-    // Navigate to the question practice page with all selected question IDs
-    router.push({
-        name: 'QuestionPractice',
-        query: { ids: selectedQuestionIds.value.join(',') }
-    })
-}
-
-const batchAddToFlashcard = async () => {
-    if (selectedQuestionIds.value.length === 0) return
-
+const createExam = async () => {
+    if (isCreatingExam.value) return
+    isCreatingExam.value = true
+    createError.value = ''
     try {
-        // Filter out questions that are already in flashcard
-        const questionsToAdd = selectedQuestionIds.value.filter(id => !flashcardIds.value.has(id))
-
-        if (questionsToAdd.length === 0) {
-            alert('選取的題目已全部在快閃卡中！')
-            return
-        }
-
-        const promises = questionsToAdd.map(id => flashcardService.createFlashcard({ question: id }))
-        await Promise.all(promises)
-
-        const skipped = selectedQuestionIds.value.length - questionsToAdd.length
-        let message = `成功加入 ${questionsToAdd.length} 題到快閃卡！`
-        if (skipped > 0) {
-            message += `（${skipped} 題已在快閃卡中，已略過）`
-        }
-        alert(message)
-        clearSelection()
-        loadFlashcardIds()
+        const { data } = await examStore.createCustomExam({
+            name: newExam.name,
+            timeLimit: newExam.timeLimit,
+            questionIds: selectedQuestionIds.value
+        })
+        viewExam(data.id)
     } catch (e) {
-        console.error('Batch add to flashcard failed:', e)
-        alert('加入快閃卡失敗')
-    }
-}
-
-const batchAddToBookmark = async () => {
-    if (selectedQuestionIds.value.length === 0) return
-
-    try {
-        // Filter out questions that are already bookmarked
-        const questionsToAdd = selectedQuestionIds.value.filter(id => !bookmarkedIds.value.has(id))
-
-        if (questionsToAdd.length === 0) {
-            alert('選取的題目已全部在收藏中！')
-            return
-        }
-
-        await examStore.addBookmark(questionsToAdd)
-
-        // Refresh bookmarks list
-        const bookmarkRes = await examStore.getBookmarks().catch(() => ({ data: [] }))
-        bookmarks.value = bookmarkRes.data || []
-
-        const skipped = selectedQuestionIds.value.length - questionsToAdd.length
-        let message = `成功加入 ${questionsToAdd.length} 題到收藏！`
-        if (skipped > 0) {
-            message += `（${skipped} 題已在收藏中，已略過）`
-        }
-        alert(message)
-        clearSelection()
-    } catch (e) {
-        console.error('Batch add to bookmark failed:', e)
-        alert('加入收藏失敗')
-    }
-}
-
-const batchMarkReviewed = async () => {
-    if (selectedQuestionIds.value.length === 0) return
-
-    try {
-        // Assuming we have wrong question IDs relative to questions
-        // This part is tricky because we might have question IDs but need wrong_question IDs
-        // If the source is 'wrong', likely the API returns wrong question objects or we need to find them
-        // Assuming the search returns Question objects, we need to find corresponding WrongQuestion ID if possible
-        // OR calling an API that accepts question ID for "mark reviewed" on current user
-
-        // Since existing markReviewed takes wrongQuestionId, and search returns Questions...
-        // We might need an endpoint to mark reviewed by question ID for current user
-        // For now, let's try to pass question IDs and hope the backend logic handles it or we iterate
-
-        // Let's iterate available wrongQuestions in memory to find matches?
-        // Not reliable if paginated.
-
-        // Better strategy: Call an endpoint "mark_reviewed_by_question_id"? 
-        // Or assume the search result in "source=wrong" mode returns an ID we can use? 
-        // Usually standard search returns Question. 
-        // Let's just try loop calling existing service method properly if we have the ID.
-        // However, existing markReviewed(wq.id) uses the ID of the WrongQuestion entry, NOT the Question ID.
-
-        // If we are searching questions with source=wrong, backend ensures we get questions that are wrong.
-        // But we need the WrongQuestion ID to mark it reviewed? 
-        // Alternative: bulk-update wrong questions status by question_id list.
-
-        // For this implementation, I will assume we can't easily get the WrongQuestion ID from a generic Question search result without extra data.
-        // If the API allows passing question_id to "mark reviewed", that's best.
-        // If not, I'll log a warning or try to match with `wrongQuestions.value` which is loaded in memory (if it contains all of them).
-
-        // Let's try matching with loaded `wrongQuestions` for now.
-        const promises = []
-        const wrongQsInMem = wrongQuestions.value
-
-        for (const qId of selectedQuestionIds.value) {
-            const wq = wrongQsInMem.find(w => w.question === qId || w.id === qId) // handle both cases just in case
-            if (wq) {
-                promises.push(examStore.markWrongQuestionReviewed(wq.id))
-            }
-        }
-
-        if (promises.length > 0) {
-            await Promise.all(promises)
-
-            // Refresh wrong questions list
-            const wrongRes = await examStore.getWrongQuestions().catch(() => ({ data: [] }))
-            wrongQuestions.value = wrongRes.data || []
-
-            // Also refresh search results to remove Reviewed ones if in wrong mode
-            searchQuestions(searchPage.value)
-
-            alert(`成功標記 ${promises.length} 題已複習！`)
-            clearSelection()
-        } else {
-            alert('無法找到對應的錯題紀錄')
-        }
-    } catch (e) {
-        console.error('Batch mark reviewed failed:', e)
-        alert('標記失敗')
+        console.error('建立考卷失敗:', e)
+        createError.value = '考卷沒有建立成功，題目都還留著，請再試一次。'
+    } finally {
+        isCreatingExam.value = false
     }
 }
 
 // Add to Exam modal functions
 const openAddToExamModal = async () => {
     if (selectedQuestionIds.value.length === 0) {
-        alert('請先選擇題目')
+        notify('請先選擇題目')
         return
     }
 
@@ -1055,12 +919,7 @@ const openAddToExamModal = async () => {
     selectedExamIds.value = []
 
     try {
-        // Load user's exams
-        const res = await examStore.getExams({ page_size: 100 })
-        const exams = res.data?.results || res.data || []
-        console.log('Loaded exams for add modal:', exams)
-        // Show all exams the user has access to
-        userExamsForAdd.value = exams
+        userExamsForAdd.value = (await examService.getMyExams()).data.filter(exam => exam.is_owner)
     } catch (e) {
         console.error('Failed to load exams:', e)
         userExamsForAdd.value = []
@@ -1072,23 +931,6 @@ const openAddToExamModal = async () => {
 const closeAddToExamModal = () => {
     showAddToExamModal.value = false
     selectedExamIds.value = []
-}
-
-const goToCreateExam = () => {
-    closeAddToExamModal()
-    router.push('/exams/create')
-}
-
-const goToCreateExamWithQuestions = () => {
-    // Get question details to pass to create exam page
-    const questionIds = selectedQuestionIds.value
-    closeAddToExamModal()
-
-    // Navigate to create exam page with question IDs in query params
-    router.push({
-        path: '/exams/create',
-        query: { preload_questions: questionIds.join(',') }
-    })
 }
 
 const batchAddToExams = async () => {
@@ -1142,13 +984,13 @@ const batchAddToExams = async () => {
         const questionCount = selectedQuestionIds.value.length
 
         if (totalAdded > 0 && totalSkipped === 0) {
-            alert(`成功將 ${totalAdded} 題加入 ${examCount} 張考卷！`)
+            notify(examCount > 1 ? `已把選取的題目加入 ${examCount} 份考卷` : `已加入 ${totalAdded} 題到考卷`)
         } else if (totalAdded > 0 && totalSkipped > 0) {
-            alert(`成功加入 ${totalAdded} 筆（${totalSkipped} 筆已存在於考卷中，已略過）`)
+            notify(`已加入 ${totalAdded} 題，${totalSkipped} 題原本就在考卷裡`)
         } else if (totalSkipped > 0) {
-            alert('選取的題目已全部存在於選擇的考卷中！')
+            notify('選取的題目都已經在考卷裡')
         } else {
-            alert('加入考卷失敗')
+            notifyError('加入考卷失敗，請再試一次')
         }
 
         closeAddToExamModal()
@@ -1158,34 +1000,10 @@ const batchAddToExams = async () => {
         loadData()
     } catch (e) {
         console.error('Batch add to exams failed:', e)
-        alert('加入考卷失敗')
+        notifyError('加入考卷失敗，請再試一次')
     } finally {
         isAddingToExam.value = false
     }
-}
-
-const closeSearchResults = () => {
-    showSearchResults.value = false
-}
-
-const getDifficultyLabel = (difficulty) => {
-    const labels = { easy: '簡單', medium: '中等', hard: '困難' }
-    return labels[difficulty] || difficulty
-}
-
-// 從列表開始練習，回來時停在點的那一題
-const startFromList = (questions) => {
-    rememberReturnPosition(questions[0].id)
-    startQuiz(questions, 'practice')
-}
-
-const startSingleQuizFromSearch = (question) => {
-    rememberReturnPosition(question.id)
-    // Navigate to the question practice page
-    router.push({
-        name: 'QuestionPractice',
-        query: { ids: question.id.toString() }
-    })
 }
 
 // Mock Exam Functions
@@ -1240,7 +1058,7 @@ const startMockExam = async () => {
     }
 
     if (questionPool.length === 0) {
-        alert('無可用題目')
+        notify('沒有可以抽的題目')
         return
     }
 
@@ -1336,10 +1154,10 @@ const addToFlashcard = async (questionId) => {
     } catch (e) {
         const errorMsg = e.message || ''
         if (errorMsg.includes('已') || errorMsg.includes('already')) {
-            alert('此題目已在快閃卡中')
+            notify('這題已經在快閃卡裡')
         } else {
             console.error('Failed to add to flashcard:', e)
-            alert('加入快閃卡失敗')
+            notifyError('加入快閃卡失敗，請再試一次')
         }
     }
 }
@@ -1353,11 +1171,11 @@ const removeFromFlashcard = async (questionId) => {
             await flashcardService.deleteFlashcard(flashcard.id)
             await loadFlashcardIds()
         } else {
-            alert('找不到對應的快閃卡')
+            notifyError('找不到這題的快閃卡')
         }
     } catch (e) {
         console.error('Failed to remove from flashcard:', e)
-        alert('從快閃卡移除失敗')
+        notifyError('從快閃卡移除失敗，請再試一次')
     }
 }
 
@@ -1388,19 +1206,36 @@ const markReviewed = async (wrongQuestionId) => {
     }
 }
 
+const reloadBookmarks = async () => {
+    bookmarks.value = (await examStore.getBookmarks()).data
+}
+
+const notifyUnbookmarked = (questionIds) => notify(`已取消收藏 ${questionIds.length} 題`, {
+    undo: async () => {
+        try {
+            await examStore.addBookmark(questionIds)
+            await reloadBookmarks()
+        } catch (e) {
+            console.error('復原收藏失敗:', e)
+            notifyError('復原失敗，請再試一次')
+        }
+    }
+})
+
 const toggleBookmark = async (item) => {
     const questionId = item.question || item.id
     try {
         if (item.is_bookmarked) {
             await examStore.removeBookmark(questionId)
             bookmarks.value = bookmarks.value.filter(bm => bm.question !== questionId)
+            notifyUnbookmarked([questionId])
         } else {
             await examStore.addBookmark(questionId)
-            bookmarks.value = (await examStore.getBookmarks()).data
+            await reloadBookmarks()
         }
     } catch (e) {
         console.error('Failed to update bookmark:', e)
-        alert(item.is_bookmarked ? '取消收藏失敗' : '加入收藏失敗')
+        notifyError(item.is_bookmarked ? '取消收藏失敗，請再試一次' : '加入收藏失敗，請再試一次')
     }
 }
 
@@ -1915,24 +1750,112 @@ onMounted(() => {
     font-variant-numeric: tabular-nums;
 }
 
-.mock-exam-button {
+.page-actions {
+    display: flex;
     flex-shrink: 0;
+    gap: 8px;
+}
+
+.page-action {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     min-height: 44px;
     padding: 0 18px;
-    border: 0;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--primary);
-    color: var(--on-primary);
+    background: var(--surface);
+    color: var(--primary-text);
     font-size: 15px;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.mock-exam-button:hover {
+.page-action:hover {
+    background: var(--primary-soft);
+}
+
+.page-action-main {
+    border-color: transparent;
+    background: var(--primary);
+    color: var(--on-primary);
+}
+
+.page-action-main:hover {
     background: var(--primary-hover);
+}
+
+/* 自訂考卷 */
+.build-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.build-head h1 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.build-head p {
+    margin: 2px 0 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.back-button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.back-button:hover {
+    background: var(--primary-soft);
+}
+
+.create-field {
+    display: block;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.create-field legend {
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.create-field input {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 16px;
+}
+
+.create-field .count-options {
+    flex-wrap: wrap;
+    margin: 0;
 }
 
 /* Content Section */
@@ -1966,7 +1889,7 @@ onMounted(() => {
 }
 
 .exam-section {
-    margin-bottom: 28px;
+    margin: 8px 0 28px;
 }
 
 .exam-section h2 {
@@ -2050,6 +1973,61 @@ onMounted(() => {
     margin-top: 2px;
     color: var(--text-secondary);
     font-size: 13px;
+}
+
+.exam-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.exam-progress.open {
+    color: var(--primary-text);
+    font-weight: 600;
+}
+
+.exam-bar {
+    width: 72px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--border);
+}
+
+.exam-bar span {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+}
+
+.exam-button {
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--primary-text);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.exam-button:hover {
+    background: var(--primary-soft);
+}
+
+.exam-button.main {
+    border-color: transparent;
+    background: var(--primary);
+    color: var(--on-primary);
+}
+
+.exam-button.main:hover {
+    background: var(--primary-hover);
 }
 
 .question-text {
@@ -2893,9 +2871,13 @@ onMounted(() => {
         font-size: 16px;
     }
 
-    .mock-exam-button {
-        width: 100%;
-        justify-content: center;
+    .page-actions {
+        flex-basis: 100%;
+    }
+
+    .page-action {
+        flex: 1;
+        padding: 0 8px;
     }
 
     .exam-item {

@@ -1,9 +1,9 @@
 <template>
   <div class="filter-bar">
-    <form class="filter-row" role="search" @submit.prevent="apply({ search: keyword.trim() })">
+    <form class="filter-row" role="search" @submit.prevent="searchKeyword">
       <div class="search-box">
         <i class="bi bi-search" aria-hidden="true"></i>
-        <input v-model="keyword" type="search" placeholder="搜尋題目內容，按 Enter" aria-label="搜尋題目內容"
+        <input v-model="keyword" type="search" placeholder="搜尋題目內容" aria-label="搜尋題目內容"
           enterkeyhint="search" />
       </div>
 
@@ -28,7 +28,7 @@
     </form>
 
     <div v-if="showMore" id="more-filters" class="more-filters">
-      <label v-if="facets.years.length">
+      <label v-if="facets.years.length > 1">
         年度
         <select :value="modelValue.year || ''" @change="apply({ year: $event.target.value })">
           <option value="">全部年度</option>
@@ -74,7 +74,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import TagFilter from './TagFilter.vue'
 
 const DIFFICULTIES = { easy: '簡單', normal: '普通', hard: '困難', insane: '地獄' }
@@ -91,7 +91,23 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'search', 'reset'])
 
 const keyword = ref('')
-watch(() => props.modelValue.search, (value) => { keyword.value = value || '' }, { immediate: true })
+watch(() => props.modelValue.search, (value) => {
+  // 正在輸入的字（例如結尾的空白）不要被查詢結果蓋掉
+  if (keyword.value.trim() !== (value || '')) keyword.value = value || ''
+}, { immediate: true })
+
+const searchKeyword = () => {
+  const search = keyword.value.trim()
+  if (search !== (props.modelValue.search || '')) apply({ search })
+}
+
+// 停下來才查，不用按 Enter
+let typingTimer = null
+watch(keyword, () => {
+  clearTimeout(typingTimer)
+  typingTimer = setTimeout(searchKeyword, 350)
+})
+onBeforeUnmount(() => clearTimeout(typingTimer))
 
 const moreCount = computed(() => {
   const { year, category, question_type: type, tags } = props.modelValue

@@ -610,7 +610,7 @@ const drillToPractice = (item) => {
     router.push({ name: 'ExamPreview', params: { id: item.exam_id } })
     return
   }
-  router.push({ path: '/practice', query: { focus: item.question_id || item.key } })
+  router.push(item.question_id ? { name: 'QuestionPractice', query: { ids: String(item.question_id) } } : '/practice')
 }
 
 // Navigate to exam preview from recent results

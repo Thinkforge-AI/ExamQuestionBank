@@ -54,6 +54,7 @@ describe('UserExamView (我的考卷)', () => {
         { path: '/user-exam', component: UserExamView },
         { path: '/exams/:id/preview', component: { template: '<div />' } },
         { path: '/exams/create', component: { template: '<div />' } },
+        { path: '/practice', component: { template: '<div />' } },
         { path: '/admin/exams/:id/print', component: { template: '<div />' } }
       ]
     })
@@ -206,7 +207,7 @@ describe('UserExamView (我的考卷)', () => {
       expect(wrapper.text()).toContain('還沒有考卷')
       await button('建立第一份考卷').trigger('click')
       await flushPromises()
-      expect(router.currentRoute.value.path).toBe('/exams/create')
+      expect(router.currentRoute.value.fullPath).toBe('/practice?tab=questions')
     })
 
     it('offers to reload when loading fails', async () => {

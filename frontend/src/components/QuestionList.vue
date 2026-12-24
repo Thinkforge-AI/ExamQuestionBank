@@ -1,5 +1,5 @@
 <template>
-  <div class="question-list" :class="{ 'practice-mode': mode === 'practice' }">
+  <div ref="root" class="question-list" :class="{ 'practice-mode': mode === 'practice' }">
     <!-- Header (hidden in practice mode) -->
     <div v-if="showHeader" class="list-header">
       <div class="header-icon">
@@ -159,14 +159,15 @@
       <div v-for="(item, index) in filteredQuestions" :key="item.id" class="search-question-item"
         :data-question-id="item.id"
         :class="{ selected: selectedIds.includes(item.id) }"
-        @click="mode === 'practice' ? $emit('start', filteredQuestions.slice(index)) : toggleCheck(item.id)">
+        @click="openItem(item, index)">
         <label class="check-area" @click.stop>
           <input type="checkbox" :checked="selectedIds.includes(item.id)" class="search-question-checkbox"
             aria-label="選取這題" @change="toggleCheck(item.id)" />
         </label>
         <div v-if="mode === 'practice'" class="search-question-info">
-          <button type="button" class="search-question-content question-open" title="從這題開始練習"
-            @click.stop="$emit('start', filteredQuestions.slice(index))">{{ item.question_content || item.content }}</button>
+          <button type="button" class="search-question-content question-open" :title="clickToSelect ? undefined : '從這題開始練習'"
+            :aria-pressed="clickToSelect ? selectedIds.includes(item.id) : undefined"
+            @click.stop="openItem(item, index)">{{ item.question_content || item.content }}</button>
           <div class="question-meta">
             <span v-for="text in getMeta(item)" :key="text">{{ text }}</span>
             <slot name="item-extra-badges" :item="item"></slot>
@@ -217,7 +218,7 @@
 
     <!-- Pagination -->
     <PaginationControl v-if="(viewMode === 'search' || mode === 'practice') && totalSearchCount > searchPageSize"
-      :pagination-state="searchPaginationState" :current-page="searchCurrentPage" :page-size="searchPageSize"
+      :compact="mode === 'practice'" :pagination-state="searchPaginationState" :current-page="searchCurrentPage" :page-size="searchPageSize"
       :is-loading="searchLoading" @page-change="handleSearchPageChange" @size-change="handleSearchPageSizeChange" />
   </div>
 </template>
@@ -296,6 +297,11 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
+  // 練習模式下，點題目是勾選，不是開始練習
+  clickToSelect: {
+    type: Boolean,
+    default: false
+  },
   // 練習模式下，列表上方那顆開始按鈕的字；空的就不顯示
   startLabel: {
     type: String,
@@ -355,6 +361,7 @@ const emit = defineEmits([
   'item-click'
 ])
 
+const root = ref(null)
 const searchQuery = ref('')
 const selectedIds = ref([])
 const viewMode = ref('exam') // 'exam' or 'search'
@@ -437,7 +444,9 @@ const getDifficultyLabel = (difficulty) => {
 const getMeta = (item) => {
   const { year, category } = item
   const subject = item.question_subject || item.subject
-  const known = [subject, year && `${year} 年`, category].filter(Boolean)
+  // 題庫只有一個年度時，每題都標年度沒有意義
+  const showYear = year && props.facets?.years?.length > 1
+  const known = [subject, showYear && `${year} 年`, category].filter(Boolean)
   const tags = (item.tags || []).map((tag) => tag.name).filter((name) => ![subject, category, String(year)].includes(name))
   // 幾乎每題都是「普通」，只標出不是的
   const difficulty = item.difficulty && item.difficulty !== 'normal' ? [getDifficultyLabel(item.difficulty)] : []
@@ -475,6 +484,11 @@ const toggleCheck = (id) => {
     selectedIds.value.splice(idx, 1)
   }
   emit('update:selected-ids', selectedIds.value)
+}
+
+const openItem = (item, index) => {
+  if (props.mode === 'practice' && !props.clickToSelect) emit('start', filteredQuestions.value.slice(index))
+  else toggleCheck(item.id)
 }
 
 const selectQuestion = (item) => {
@@ -516,6 +530,8 @@ const handleResetFilters = () => {
 const handleSearchPageChange = (page) => {
   searchCurrentPage.value = page
   emit('search-questions', searchFilters.value, page, searchPageSize.value)
+  // 練習模式的分頁列在最下面，換頁後回到列表開頭
+  if (props.mode === 'practice') root.value?.scrollIntoView({ block: 'start' })
 }
 
 const handleSearchPageSizeChange = (size) => {
@@ -1016,6 +1032,8 @@ defineExpose({ selectedIds, clearSelection })
 
 /* Practice Mode Specific Styles */
 .question-list.practice-mode {
+  scroll-margin-top: 80px;
+  overflow-anchor: none; /* 換頁時內容整批換掉，不要讓瀏覽器自己調整捲動位置 */
   background: transparent;
   box-shadow: none;
   border: none;
@@ -1046,7 +1064,7 @@ defineExpose({ selectedIds, clearSelection })
 /* 勾選後的工具列排在列表後面，才會一直浮在畫面下方、分頁列的上面 */
 .practice-mode :deep(.selection-toolbar-wrapper) {
   order: 1;
-  bottom: 96px;
+  bottom: 20px;
   margin-top: 16px;
 }
 
@@ -1143,7 +1161,7 @@ defineExpose({ selectedIds, clearSelection })
   display: contents;
 }
 
-/* 點整列就開始練習；勾選框自己有一塊比較大的可點範圍 */
+/* 整列都能點（開始練習或勾選）；勾選框自己有一塊比較大的可點範圍 */
 .practice-mode .search-question-item {
   align-items: center;
   gap: 0;

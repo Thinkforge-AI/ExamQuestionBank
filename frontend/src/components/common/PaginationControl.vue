@@ -1,6 +1,6 @@
 <template>
-    <nav v-if="paginationState.totalPages > 0" class="pagination-wrapper" aria-label="分頁" :aria-busy="isLoading">
-        <div class="pagination-info">
+    <nav v-if="paginationState.totalPages > 0" class="pagination-wrapper" :class="{ compact }" aria-label="分頁" :aria-busy="isLoading">
+        <div v-if="!compact" class="pagination-info">
             <span class="text-muted" aria-live="polite">
                 共 {{ paginationState.totalCount }} 筆 | 第 {{ page }} / {{ paginationState.totalPages }} 頁
             </span>
@@ -11,7 +11,7 @@
         </div>
 
         <ul class="pagination mb-0">
-            <li class="page-item" :class="{ disabled: !canPrev }">
+            <li v-if="!compact" class="page-item" :class="{ disabled: !canPrev }">
                 <button type="button" class="page-link" :disabled="!canPrev" aria-label="第一頁" title="第一頁"
                     @click="goTo(1)">
                     <span aria-hidden="true">&laquo;</span>
@@ -40,7 +40,7 @@
                     <span aria-hidden="true">&rsaquo;</span>
                 </button>
             </li>
-            <li class="page-item" :class="{ disabled: !canNext }">
+            <li v-if="!compact" class="page-item" :class="{ disabled: !canNext }">
                 <button type="button" class="page-link" :disabled="!canNext" aria-label="最後一頁" title="最後一頁"
                     @click="goTo(paginationState.totalPages)">
                     <span aria-hidden="true">&raquo;</span>
@@ -48,7 +48,7 @@
             </li>
         </ul>
 
-        <form class="page-jumper" @submit.prevent="handlePageJump">
+        <form v-if="!compact" class="page-jumper" @submit.prevent="handlePageJump">
             <label :for="jumpInputId" class="text-muted">跳至</label>
             <input :id="jumpInputId" v-model.number="jumpToPage" type="number" inputmode="numeric"
                 class="form-control form-control-sm" :min="1" :max="paginationState.totalPages" placeholder="頁碼" />
@@ -75,6 +75,8 @@ const props = defineProps<{
     currentPage: number
     pageSize: number
     isLoading?: boolean
+    /** 只有頁碼和上下頁，排在列表後面，不固定在畫面底部 */
+    compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -143,6 +145,26 @@ const handlePageJump = () => {
     flex-wrap: wrap;
     z-index: 100;
     margin-top: 24px;
+}
+
+.pagination-wrapper.compact {
+    position: static;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.compact .page-link {
+    border-color: transparent;
+    background: transparent;
+}
+
+.compact .page-item.active .page-link {
+    border-color: transparent;
+    background: var(--primary);
+    box-shadow: none;
 }
 
 .pagination-info {
@@ -326,6 +348,16 @@ const handlePageJump = () => {
 
     .pagination {
         flex-wrap: wrap;
+    }
+
+    .compact .pagination {
+        flex-wrap: nowrap;
+        gap: 0;
+    }
+
+    .compact .page-link {
+        min-width: 38px;
+        padding: 0 6px;
     }
 
     .page-size-select {

@@ -548,7 +548,11 @@ const examService = {
 
     if (inserts.length > 0) {
       const { error: qError } = await supabase.from('exam_question').insert(inserts)
-      if (qError) throw new Error(qError.message)
+      if (qError) {
+        // 題目沒放進去就不要留下一份空考卷
+        await supabase.from('exam').delete().eq('id', exam.id)
+        throw new Error(qError.message)
+      }
     }
 
     return { data: exam }

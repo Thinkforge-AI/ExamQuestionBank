@@ -10,7 +10,7 @@
                     <i class="bi bi-shuffle" aria-hidden="true"></i>隨機模擬考
                 </button>
                 <button type="button" class="action" :class="openAttemptExam ? 'action-outline' : 'action-primary'"
-                    @click="router.push('/exams/create')">
+                    @click="router.push('/practice?tab=questions')">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>建立考卷
                 </button>
             </div>
@@ -39,7 +39,7 @@
                 <h2 id="empty-title">還沒有考卷</h2>
                 <p>從題庫挑題組成自己的考卷，可以限時作答、列印，作答後會記下成績。想先試試手感，也可以從歷屆考卷隨機抽題做一次模擬考。</p>
                 <div class="empty-actions">
-                    <button type="button" class="action action-primary" @click="router.push('/exams/create')">
+                    <button type="button" class="action action-primary" @click="router.push('/practice?tab=questions')">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>建立第一份考卷
                     </button>
                     <button type="button" class="action action-outline" @click="openMockExamModal">隨機模擬考</button>
