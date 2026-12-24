@@ -24,55 +24,24 @@
                         :external-filters="searchFilters" :search-page="searchPage"
                         :search-page-size-value="searchPageSize" @search-questions="handleQuestionListSearch"
                         @load-tags="loadTags" @update:selected-ids="handleSelectedIdsChange"
+                        start-label=""
                         @item-action="handleQuestionItemAction" @start="startFromList">
                         <!-- Custom toolbar buttons for practice mode -->
                         <template #toolbar-buttons="{ selectedIds, clearSelection }">
-                            <button class="toolbar-btn toolbar-btn-accent" @click="batchPractice"
-                                :disabled="selectedQuestionIds.length === 0">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                                </svg>
-                                練習選取 ({{ selectedQuestionIds.length }})
+                            <button class="toolbar-btn" title="加入收藏" aria-label="加入收藏" @click="batchAddToBookmark">
+                                <i class="bi bi-bookmark" aria-hidden="true"></i> <span>加入收藏</span>
                             </button>
-
-                            <button class="toolbar-btn toolbar-btn-primary" @click="batchAddToFlashcard">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z">
-                                    </path>
-                                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                                    <polyline points="7 3 7 8 15 8"></polyline>
-                                </svg>
-                                儲存為快閃卡
+                            <button class="toolbar-btn" title="存成快閃卡" aria-label="存成快閃卡" @click="batchAddToFlashcard">
+                                <i class="bi bi-card-text" aria-hidden="true"></i> <span>存成快閃卡</span>
                             </button>
-
-                            <button class="toolbar-btn toolbar-btn-secondary" @click="batchAddToBookmark">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-                                </svg>
-                                加入收藏
+                            <button class="toolbar-btn" title="加入考卷" aria-label="加入考卷" @click="openAddToExamModal">
+                                <i class="bi bi-file-earmark-plus" aria-hidden="true"></i> <span>加入考卷</span>
                             </button>
-
-                            <button class="toolbar-btn toolbar-btn-secondary" @click="openAddToExamModal">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                    <line x1="12" y1="18" x2="12" y2="12"></line>
-                                    <line x1="9" y1="15" x2="15" y2="15"></line>
-                                </svg>
-                                加入考卷
+                            <button v-if="searchFilters.source === 'wrong'" class="toolbar-btn" title="標記為已複習" aria-label="標記為已複習" @click="batchMarkReviewed">
+                                <i class="bi bi-check2" aria-hidden="true"></i> <span>標記為已複習</span>
                             </button>
-
-                            <button v-if="searchFilters.source === 'wrong'" class="toolbar-btn toolbar-btn-secondary"
-                                @click="batchMarkReviewed">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                </svg>
-                                已複習
+                            <button class="toolbar-btn toolbar-btn-main" @click="batchPractice">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> 開始練習
                             </button>
                         </template>
 
@@ -172,21 +141,11 @@
                         </template>
                         <!-- Custom toolbar buttons -->
                         <template #toolbar-buttons="{ selectedIds, clearSelection }">
-                            <button class="toolbar-btn toolbar-btn-accent" 
-                                @click="batchWrongQuiz(selectedIds); clearSelection()">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                                </svg>
-                                重測 ({{ selectedIds.length }})
+                            <button class="toolbar-btn" title="標記為已複習" aria-label="標記為已複習" @click="batchMarkReviewedFromWrong(selectedIds); clearSelection()">
+                                <i class="bi bi-check2" aria-hidden="true"></i> <span>標記為已複習</span>
                             </button>
-                            <button class="toolbar-btn toolbar-btn-secondary" 
-                                @click="batchMarkReviewedFromWrong(selectedIds); clearSelection()">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                </svg>
-                                已複習
+                            <button class="toolbar-btn toolbar-btn-main" @click="batchWrongQuiz(selectedIds); clearSelection()">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> 開始重測
                             </button>
                         </template>
                         <!-- Custom item actions -->
@@ -220,22 +179,11 @@
                         @item-action="handleBookmarkItemAction">
                         <!-- Custom toolbar buttons -->
                         <template #toolbar-buttons="{ selectedIds, clearSelection }">
-                            <button class="toolbar-btn toolbar-btn-accent" 
-                                @click="batchBookmarkQuiz(selectedIds); clearSelection()">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                                </svg>
-                                練習 ({{ selectedIds.length }})
+                            <button class="toolbar-btn" title="取消收藏" aria-label="取消收藏" @click="batchRemoveBookmarks(selectedIds); clearSelection()">
+                                <i class="bi bi-bookmark-x" aria-hidden="true"></i> <span>取消收藏</span>
                             </button>
-                            <button class="toolbar-btn toolbar-btn-danger" 
-                                @click="batchRemoveBookmarks(selectedIds); clearSelection()">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                </svg>
-                                移除
+                            <button class="toolbar-btn toolbar-btn-main" @click="batchBookmarkQuiz(selectedIds); clearSelection()">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> 開始練習
                             </button>
                         </template>
                         <!-- Custom item actions -->

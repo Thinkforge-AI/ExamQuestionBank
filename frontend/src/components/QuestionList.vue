@@ -150,7 +150,7 @@
         </label>
         <template v-if="mode === 'practice'">
           <span class="list-total">共 {{ totalSearchCount }} 題</span>
-          <button type="button" class="start-button" @click="$emit('start', filteredQuestions)">
+          <button v-if="startLabel" type="button" class="start-button" @click="$emit('start', filteredQuestions)">
             <i class="bi bi-play-fill" aria-hidden="true"></i> {{ startLabel }}
           </button>
         </template>
@@ -306,10 +306,10 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
-  // 練習模式下，列表上方那顆開始按鈕的字
+  // 練習模式下，列表上方那顆開始按鈕的字；空的就不顯示
   startLabel: {
     type: String,
-    default: '練習本頁'
+    default: ''
   },
   // 篩選選單的選項：{ subjects, categories, years }
   facets: {
@@ -1060,6 +1060,70 @@ defineExpose({ selectedIds, clearSelection })
   margin-top: 16px;
 }
 
+.practice-mode :deep(.selection-toolbar) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 14px;
+}
+
+.practice-mode :deep(.toolbar-content) {
+  gap: 4px;
+  padding: 8px;
+}
+
+.practice-mode :deep(.toolbar-info) {
+  gap: 4px;
+  padding: 0 4px 0 12px;
+  background: none;
+  white-space: nowrap;
+}
+
+.practice-mode :deep(.toolbar-info svg),
+.practice-mode :deep(.toolbar-divider) {
+  display: none;
+}
+
+.practice-mode :deep(.toolbar-count) {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-mode :deep(.toolbar-actions) {
+  gap: 4px;
+}
+
+/* 只有「開始」是實心的，其他都退到後面 */
+.practice-mode :deep(.toolbar-btn) {
+  min-height: 40px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.practice-mode :deep(.toolbar-btn:hover) {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  transform: none;
+}
+
+.practice-mode :deep(.toolbar-btn-main) {
+  margin-left: 4px;
+  padding: 0 18px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.practice-mode :deep(.toolbar-btn-main:hover) {
+  background: var(--primary-hover);
+  color: var(--on-primary);
+}
+
 .practice-mode :deep(.pagination-wrapper) {
   order: 2;
 }
@@ -1186,22 +1250,47 @@ defineExpose({ selectedIds, clearSelection })
     width: auto;
   }
 
+  .practice-mode :deep(.selection-toolbar) {
+    width: auto;
+  }
+
   .practice-mode :deep(.toolbar-content) {
-    gap: 10px;
-    padding: 12px;
+    flex-direction: row;
+    align-items: center;
   }
 
   .practice-mode :deep(.toolbar-info) {
-    padding: 0;
-    background: none;
+    width: auto;
   }
 
   .practice-mode :deep(.toolbar-actions) {
-    flex-wrap: wrap;
+    gap: 0;
   }
 
+  .practice-mode :deep(.toolbar-info .toolbar-text:first-of-type) {
+    display: none;
+  }
+
+  /* 手機放不下字，只留圖示 */
   .practice-mode :deep(.toolbar-btn) {
+    flex: 0 0 auto;
+    min-width: 44px;
     min-height: 44px;
+    padding: 0;
+    font-size: 15px;
+  }
+
+  .practice-mode :deep(.toolbar-btn i) {
+    font-size: 18px;
+  }
+
+  .practice-mode :deep(.toolbar-btn span) {
+    display: none;
+  }
+
+  .practice-mode :deep(.toolbar-btn-main) {
+    margin-left: auto;
+    padding: 0 14px 0 10px;
   }
 
   .practice-mode .search-question-item {
