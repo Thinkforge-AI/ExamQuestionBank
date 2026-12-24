@@ -20,6 +20,14 @@ const tabs = [
   { name: '題庫管理', path: '/admin', key: 'admin', adminOnly: true, icon: 'bi-gear' }
 ]
 
+// 個人的東西，放在頭像選單和手機側邊選單，不佔導航欄
+const personalLinks = [
+  { name: '錯題本', path: '/practice?tab=wrong', key: 'wrong', icon: 'bi-journal-x' },
+  { name: '收藏', path: '/practice?tab=bookmarks', key: 'bookmarks', icon: 'bi-bookmark' }
+]
+// 這兩頁的網址也在 /practice 底下，要自己判斷，才不會連「練習模式」一起亮
+const activePersonalLink = computed(() => route.path === '/practice' && personalLinks.find(({ key }) => key === route.query.tab)?.key)
+
 // /admin 會轉到 /admin/exams，router-link 認不出來，要自己標
 const isAdminTab = (tab) => tab.key === 'admin' && route.path.startsWith('/admin')
 
@@ -163,8 +171,8 @@ onUnmounted(() => {
 
         <!-- Desktop Navigation (Hidden on Tablet/Mobile) -->
         <nav v-if="visibleTabs.length" class="desktop-nav hidden-tablet" aria-label="主要導航">
-          <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
-            exact-active-class="active" :class="{ active: isAdminTab(tab) }">
+          <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" :active-class="activePersonalLink ? '' : 'active'"
+            :exact-active-class="activePersonalLink ? '' : 'active'" :class="{ active: isAdminTab(tab) }">
             {{ tab.name }}
           </router-link>
         </nav>
@@ -182,6 +190,11 @@ onUnmounted(() => {
                 <span v-if="currentUser?.isAdmin" class="admin-badge">管理員</span>
                 <small>{{ currentUser?.email }}</small>
               </div>
+              <router-link v-for="link in personalLinks" :key="link.key" :to="link.path" class="user-menu-item"
+                :aria-current="activePersonalLink === link.key ? 'page' : undefined" @click="closeUserMenu">
+                <i :class="['bi', link.icon]" aria-hidden="true"></i> {{ link.name }}
+              </router-link>
+              <hr class="user-menu-line" />
               <router-link to="/profile" class="user-menu-item" @click="closeUserMenu">
                 <i class="bi bi-person" aria-hidden="true"></i> 個人資料
               </router-link>
@@ -236,10 +249,17 @@ onUnmounted(() => {
 
           <!-- Navigation Links -->
           <nav v-if="visibleTabs.length" class="drawer-nav">
-             <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path" active-class="active"
+             <router-link v-for="tab in visibleTabs" :key="tab.key" :to="tab.path"
+              :active-class="activePersonalLink ? '' : 'active'"
               class="drawer-nav-item" :class="{ active: isAdminTab(tab) }" @click="showMobileMenu = false">
               <i :class="['bi', tab.icon]"></i>
               {{ tab.name }}
+            </router-link>
+            <hr class="drawer-divider" />
+            <router-link v-for="link in personalLinks" :key="link.key" :to="link.path" active-class=""
+              class="drawer-nav-item" :class="{ active: activePersonalLink === link.key }" @click="showMobileMenu = false">
+              <i :class="['bi', link.icon]"></i>
+              {{ link.name }}
             </router-link>
           </nav>
 
@@ -395,6 +415,14 @@ header h1 {
   cursor: pointer;
 }
 
+.user-menu-line {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  opacity: 1;
+}
+
+.user-menu-item[aria-current],
 .user-menu-item:hover {
   background: var(--surface-muted);
 }

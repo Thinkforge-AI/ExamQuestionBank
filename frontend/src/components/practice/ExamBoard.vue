@@ -8,7 +8,7 @@
       <h1>{{ opened?.title || '找不到這組考卷' }}</h1>
       <div v-if="opened?.cards.length > 1" class="years" role="group" aria-label="年度">
         <button v-for="card in opened.cards" :key="card.year" type="button" :class="{ on: card === openedCard }"
-          :aria-pressed="card === openedCard" @click="$emit('select', { deck: opened.key, year: card.year })">{{ card.year }} 年</button>
+          :aria-pressed="card === openedCard" @click="$emit('select', { deck: opened.title, year: card.year })">{{ card.year }} 年</button>
       </div>
       <span v-else-if="openedCard?.year" class="year">{{ openedCard.year }} 年</span>
     </header>
@@ -30,38 +30,78 @@
     </ul>
   </section>
 
-  <!-- 每個類科一疊卡片，一個年度一張 -->
-  <div v-else class="decks">
-    <section v-for="item in decks" :key="item.key" :class="{ mine: item.key === MINE }" :aria-label="item.title">
-      <Swiper :modules="[EffectCards]" effect="cards" :cards-effect="CARDS_EFFECT" :grab-cursor="item.cards.length > 1"
-        :initial-slide="shown[item.key] || 0" focusable-elements="input" class="deck" @swiper="swipers[item.key] = $event"
-        @slide-change="shown[item.key] = $event.activeIndex">
-        <SwiperSlide v-for="(card, index) in item.cards" :key="card.year">
-          <button type="button" class="card" :class="{ photo: card.photo }"
-            :tabindex="index === (shown[item.key] || 0) ? 0 : -1" @pointerdown="pressedAt = $event.clientX"
-            @click="openCard($event, item, card)">
-            <template v-if="card.photo">
-              <img :src="card.photo" alt="" draggable="false">
-              <img :src="card.photo" alt="" draggable="false" class="blurred">
-            </template>
-            <span v-if="card.year || item.key === MINE" class="badge">{{ card.year ? `${card.year} 年` : '自訂' }}</span>
-            <span class="card-title">{{ item.title }}</span>
-            <span class="card-foot">
-              <span>{{ card.exams.length }} {{ item.key === MINE || item.key === OTHER ? '份' : '科' }}</span>
-              <span v-if="card.status">{{ card.status }}</span>
-              <i class="bi bi-arrow-right" aria-hidden="true"></i>
-            </span>
-          </button>
-        </SwiperSlide>
-      </Swiper>
-      <div v-if="item.cards.length > 1" class="flip">
-        <button type="button" aria-label="較新的年度" :disabled="!(shown[item.key] > 0)" @click="swipers[item.key].slidePrev()">
-          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+  <div v-else class="board">
+    <section v-if="unfinished.length">
+      <h2>沒寫完</h2>
+      <div class="grid">
+        <button v-for="exam in unfinished" :key="exam.id" type="button" class="card small" :class="{ photo: exam.photo }"
+          @click="$emit('open', exam.id)">
+          <CardPhoto v-if="exam.photo" :src="exam.photo" />
+          <span class="badge">{{ exam.label }}</span>
+          <span class="card-title">{{ exam.title }}</span>
+          <span class="card-foot">
+            <span>已寫 {{ exam.done }} / {{ exam.total }} 題</span>
+            <span class="go">繼續作答 <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+          </span>
+          <span class="card-bar" aria-hidden="true"><span :style="{ width: `${percent(exam.done, exam.total)}%` }"></span></span>
         </button>
-        <span aria-live="polite">{{ item.cards[shown[item.key] || 0].year }} 年</span>
-        <button type="button" aria-label="較舊的年度" :disabled="(shown[item.key] || 0) >= item.cards.length - 1"
-          @click="swipers[item.key].slideNext()">
-          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </div>
+    </section>
+
+    <!-- 每個類科一疊卡片，一個年度一張 -->
+    <section v-if="decks.length">
+      <h2>歷屆考卷</h2>
+      <div class="grid">
+        <div v-for="item in decks" :key="item.title" role="group" :aria-label="item.title">
+          <Swiper :modules="[EffectCards]" effect="cards" :cards-effect="CARDS_EFFECT" :grab-cursor="item.cards.length > 1"
+            :initial-slide="shown[item.title] || 0" focusable-elements="input" class="deck"
+            @swiper="swipers[item.title] = $event" @slide-change="shown[item.title] = $event.activeIndex">
+            <SwiperSlide v-for="(card, index) in item.cards" :key="card.year">
+              <button type="button" class="card" :class="{ photo: card.photo }"
+                :tabindex="index === (shown[item.title] || 0) ? 0 : -1" @pointerdown="pressedAt = $event.clientX"
+                @click="openCard($event, item, card)">
+                <CardPhoto v-if="card.photo" :src="card.photo" />
+                <span v-if="card.year" class="badge">{{ card.year }} 年</span>
+                <span class="card-title">{{ item.title }}</span>
+                <span class="card-foot">
+                  <span>{{ card.exams.length }} {{ card.year ? '科' : '份' }}</span>
+                  <span v-if="card.done">寫過 {{ card.done }} 份</span>
+                  <i class="bi bi-arrow-right go" aria-hidden="true"></i>
+                </span>
+              </button>
+            </SwiperSlide>
+          </Swiper>
+          <div v-if="item.cards.length > 1" class="flip">
+            <button type="button" aria-label="較新的年度" :disabled="!(shown[item.title] > 0)" @click="swipers[item.title].slidePrev()">
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <span aria-live="polite">{{ item.cards[shown[item.title] || 0].year }} 年</span>
+            <button type="button" aria-label="較舊的年度" :disabled="(shown[item.title] || 0) >= item.cards.length - 1"
+              @click="swipers[item.title].slideNext()">
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>自訂考卷</h2>
+        <RouterLink v-if="custom.length" to="/user-exam">管理</RouterLink>
+      </div>
+      <div class="grid">
+        <button type="button" class="card small add" @click="$emit('create')">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          <span>自訂考卷</span>
+        </button>
+        <button v-for="exam in custom" :key="exam.id" type="button" class="card small" @click="$emit('open', exam.id)">
+          <span class="card-title">{{ exam.title }}</span>
+          <span class="card-foot">
+            <span>{{ exam.meta }}</span>
+            <span v-if="exam.progress">{{ exam.progress }}</span>
+            <i class="bi bi-arrow-right go" aria-hidden="true"></i>
+          </span>
         </button>
       </div>
     </section>
@@ -69,7 +109,7 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, h, reactive } from 'vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { EffectCards } from 'swiper/modules'
 import leader1 from '@/assets/exam-cards/leader-1.webp'
@@ -83,8 +123,7 @@ import 'swiper/css/effect-cards'
 
 // 跟快閃卡同一種翻法
 const CARDS_EFFECT = { perSlideOffset: 8, perSlideRotate: 2, rotate: true, slideShadows: false }
-const MINE = 'mine'
-const OTHER = 'other'
+const OTHER = '其他考卷'
 
 // 卡片背景照片，每個年度輪流用一張。都來自 Pexels，可免費使用、不需標註（https://www.pexels.com/license/）：
 // leader: 3939833、1547726、12720523；guide: 2873649（九份）、18477444（台北）、5656454（日月潭文武廟）
@@ -102,16 +141,19 @@ const props = defineProps({
   deck: { type: String, default: '' },
   year: { type: Number, default: 0 }
 })
-const emit = defineEmits(['open', 'select'])
+const emit = defineEmits(['open', 'select', 'create'])
+
+// 同一張照片疊兩層：底下清楚的，上面模糊的只蓋住有字的那一側
+const CardPhoto = ({ src }) => ['', 'blurred'].map((name) => h('img', { src, class: name, alt: '', draggable: false }))
 
 const swipers = {}
 const shown = reactive({}) // 每一疊翻到第幾張
 
 // 拖曳翻卡片放開時也會觸發 click，移動過就不算點擊；用鍵盤按的 click 沒有位置（detail 是 0）
 let pressedAt = 0
-const openCard = (event, { key }, { year }) => {
+const openCard = (event, { title }, { year }) => {
   if (event.detail && Math.abs(event.clientX - pressedAt) > 8) return
-  emit('select', { deck: key, year })
+  emit('select', { deck: title, year })
 }
 
 const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0)
@@ -130,70 +172,113 @@ const statusOf = (exam) => {
   return { action: '開始作答' }
 }
 
-// 一疊是一個類科，裡面一張卡片是一個年度，新的在前。年度、類科和科目都寫在名稱裡，例如「114年 華語領隊人員-觀光資源概要」。
-// 沒公開的是自己組的考卷，另外放最後
-const decks = computed(() => {
-  const mine = new Map(props.myExams.map((exam) => [exam.id, exam]))
-  const map = new Map()
-  for (const exam of props.exams) {
-    const [, year, category, subject] = exam.name.match(/^\s*(\d{2,3})\s*年\s*(.+?)\s*[-－]\s*(.+)$/) || []
-    const key = exam.publish === false ? MINE : category || OTHER
-    const cardYear = category && key !== MINE ? Number(year) : 0
-    if (!map.has(key)) map.set(key, new Map())
-    const cards = map.get(key)
-    if (!cards.has(cardYear)) cards.set(cardYear, [])
-    cards.get(cardYear).push({
-      id: exam.id,
-      title: cardYear ? subject : exam.name,
-      meta: `${exam.question_count || 0} 題，${exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'}`,
-      ...statusOf(mine.get(exam.id))
-    })
-  }
-  const rank = (key) => [OTHER, MINE].indexOf(key)
-  return [...map].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, 'zh-Hant')).map(([key, cards]) => ({
-    key,
-    title: { [MINE]: '我的考卷', [OTHER]: '其他考卷' }[key] || key,
-    cards: [...cards].sort(([a], [b]) => b - a).map(([year, exams], index) => {
-      const open = exams.filter((exam) => exam.open).length
-      const done = exams.filter((exam) => exam.progress && !exam.open).length
-      const photos = PHOTOS.find(({ match }) => match.test(key))?.photos
-      return {
-        year,
-        photo: photos?.[index % photos.length],
-        status: open ? `${open} 份還沒寫完` : done ? `寫過 ${done} 份` : '',
-        // 自己的考卷照原本的順序（新的在前），歷屆的照科目名稱
-        exams: key === MINE ? exams : exams.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'))
-      }
-    })
-  }))
+const mine = computed(() => new Map(props.myExams.map((exam) => [exam.id, exam])))
+
+// 年度、類科和科目都寫在名稱裡，例如「114年 華語領隊人員-觀光資源概要」
+const parseName = (name) => {
+  const [, year, category, subject] = name.match(/^\s*(\d{2,3})\s*年\s*(.+?)\s*[-－]\s*(.+)$/) || []
+  return category ? { year: Number(year), category, title: subject } : { year: 0, category: OTHER, title: name }
+}
+
+const photoOf = (category, index = 0) => {
+  const photos = PHOTOS.find(({ match }) => match.test(category))?.photos
+  return photos?.[index % photos.length]
+}
+
+const toRow = (exam) => ({
+  id: exam.id,
+  title: parseName(exam.name).title,
+  meta: `${exam.question_count || 0} 題，${exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'}`,
+  ...statusOf(mine.value.get(exam.id))
 })
 
-const opened = computed(() => decks.value.find((item) => item.key === props.deck))
+// 一疊是一個類科，裡面一張卡片是一個年度，新的在前
+const decks = computed(() => {
+  const map = new Map()
+  for (const exam of props.exams) {
+    if (exam.publish === false) continue
+    const { year, category } = parseName(exam.name)
+    if (!map.has(category)) map.set(category, new Map())
+    const cards = map.get(category)
+    if (!cards.has(year)) cards.set(year, [])
+    cards.get(year).push(toRow(exam))
+  }
+  return [...map]
+    .sort(([a], [b]) => (a === OTHER) - (b === OTHER) || a.localeCompare(b, 'zh-Hant'))
+    .map(([title, cards]) => ({
+      title,
+      cards: [...cards].sort(([a], [b]) => b - a).map(([year, exams], index) => ({
+        year,
+        photo: photoOf(title, index),
+        done: exams.filter((exam) => exam.progress && !exam.open).length,
+        exams: exams.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'))
+      }))
+    }))
+})
+
+// 沒公開的是自己組的考卷，照建立時間，新的在前
+const custom = computed(() => props.exams.filter((exam) => exam.publish === false).map((exam) => ({ ...toRow(exam), title: exam.name })))
+
+// 最近寫的排前面；照片跟它那一疊的卡片一樣
+const unfinished = computed(() => {
+  const names = new Map(props.exams.map((exam) => [exam.id, exam]))
+  return props.myExams
+    .filter((exam) => exam.open_attempt)
+    .sort((a, b) => new Date(b.open_attempt.updated_at || 0) - new Date(a.open_attempt.updated_at || 0))
+    .map((exam) => {
+      const { name, publish } = { ...exam, ...names.get(exam.id) }
+      const own = publish === false
+      const { year, category, title } = parseName(name)
+      const cards = decks.value.find((item) => item.title === category)?.cards || []
+      return {
+        id: exam.id,
+        title: own ? name : title,
+        label: own ? '自訂' : [category, year && `${year} 年`].filter(Boolean).join(' '),
+        photo: own ? undefined : cards.find((card) => card.year === year)?.photo,
+        done: exam.open_attempt.answered_count,
+        total: exam.open_attempt.question_count
+      }
+    })
+})
+
+const opened = computed(() => decks.value.find((item) => item.title === props.deck))
 const openedCard = computed(() => opened.value?.cards.find((card) => card.year === props.year) || opened.value?.cards[0])
 </script>
 
 <style scoped>
-.decks {
+.board > section {
+  margin: 20px 0 36px;
+}
+
+h2 {
+  margin: 0 0 14px;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.section-head a {
+  padding: 4px 0;
+  color: var(--primary-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.section-head a:hover {
+  text-decoration: underline;
+}
+
+.grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px 40px;
-  margin-top: 20px;
-}
-
-/* 每一疊的顏色 */
-.decks section {
-  --glow-a: #4a8ff0;
-  --glow-b: #2fc2b4;
-}
-
-.decks section:nth-child(even) {
-  --glow-a: #8a74f5;
-  --glow-b: #4a9df0;
-}
-
-.decks section.mine {
-  --glow-a: #f0a35a;
-  --glow-b: #ee7f9b;
+  gap: 24px 40px;
 }
 
 /* 後面的卡片要露出來 */
@@ -208,6 +293,8 @@ const openedCard = computed(() => opened.value?.cards.find((card) => card.year =
 }
 
 .card {
+  --glow-a: #f0a35a;
+  --glow-b: #ee7f9b;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -263,6 +350,61 @@ const openedCard = computed(() => opened.value?.cards.find((card) => card.year =
   z-index: 1;
 }
 
+.card.small {
+  height: 160px;
+  padding: 20px;
+}
+
+.card.small .card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 21px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.card.add {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--border-strong, var(--border));
+  background: transparent;
+  color: var(--primary-text);
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.card.add::before,
+.card.add::after {
+  display: none;
+}
+
+.card.add i {
+  font-size: 28px;
+}
+
+.card.add:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+/* 寫到哪裡，貼在卡片底邊 */
+.card .card-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.card-bar span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
 /* 有照片的卡片：右上清楚，往左下有字的地方漸漸模糊變暗 */
 .card.photo {
   border-color: transparent;
@@ -288,7 +430,7 @@ const openedCard = computed(() => opened.value?.cards.find((card) => card.year =
   opacity: 0.88;
 }
 
-.card img {
+.card :deep(img) {
   position: absolute;
   z-index: 0;
   inset: 0;
@@ -297,7 +439,7 @@ const openedCard = computed(() => opened.value?.cards.find((card) => card.year =
   object-fit: cover;
 }
 
-.card img.blurred {
+.card :deep(img.blurred) {
   filter: blur(9px);
   transform: scale(1.08);
   -webkit-mask-image: linear-gradient(to top right, #000 45%, transparent 78%);
@@ -331,8 +473,13 @@ const openedCard = computed(() => opened.value?.cards.find((card) => card.year =
   font-size: 15px;
 }
 
-.card-foot i {
+.card-foot .go {
   margin-left: auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.card-foot i {
   font-size: 18px;
 }
 
@@ -523,15 +670,15 @@ li:hover {
 }
 
 @media (max-width: 1024px) {
-  .decks {
+  .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
-  .decks {
+  .grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: 16px;
     /* 後面的卡片會往右露出一點 */
     padding-right: 12px;
   }

@@ -13,17 +13,8 @@
                     </div>
                 </header>
                 <div v-else-if="!openedDeck" class="page-top">
-                    <nav class="tabs" aria-label="練習內容">
-                        <button v-for="tab in TABS" :key="tab.key" :class="{ active: currentTab === tab.key }"
-                            :aria-current="currentTab === tab.key ? 'page' : undefined" @click="setTab(tab.key)">
-                            {{ tab.name }}
-                            <span v-if="tabCounts[tab.key]" class="tab-count">{{ tabCounts[tab.key] }}</span>
-                        </button>
-                    </nav>
-                    <div class="page-actions">
-                        <button class="page-action" @click="setTab('questions')">
-                            <i class="bi bi-plus-lg" aria-hidden="true"></i> 自訂考卷
-                        </button>
+                    <h1>{{ PAGE_TITLES[currentTab] }}</h1>
+                    <div v-if="currentTab === 'exams'" class="page-actions">
                         <button class="page-action page-action-main" @click="openMockExamDialog">
                             <i class="bi bi-stopwatch" aria-hidden="true"></i> 模擬考
                         </button>
@@ -106,9 +97,9 @@
                 <!-- Exams Tab -->
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
-                    <div v-else-if="!practiceExams.length" class="empty">目前尚無考卷</div>
                     <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :deck="openedDeck"
-                        :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck" />
+                        :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck"
+                        @create="setTab('questions')" />
                 </section>
 
                 <!-- Wrong Questions Tab -->
@@ -355,12 +346,8 @@ const focusQuestionId = computed(() => {
     return parseInt(f) || null
 })
 
-const TABS = [
-    { key: 'exams', name: '考卷' },
-    { key: 'wrong', name: '錯題本' },
-    { key: 'bookmarks', name: '收藏' }
-]
-const tabCounts = computed(() => ({ wrong: wrongQuestions.value.length, bookmarks: bookmarks.value.length }))
+// 錯題本和收藏從頭像選單進來
+const PAGE_TITLES = { exams: '練習模式', wrong: '錯題本', bookmarks: '收藏' }
 
 const setTab = (tab) => {
     router.push({ path: '/practice', query: tab === 'exams' ? {} : { tab } })
@@ -1630,42 +1617,11 @@ onMounted(() => {
     margin-bottom: 16px;
 }
 
-.tabs {
-    display: flex;
-    gap: 4px;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.tabs button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 17px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.tabs button:hover {
+.page-top h1 {
+    margin: 0;
     color: var(--text-primary);
-}
-
-.tabs button.active {
-    background: var(--primary-soft);
-    color: var(--primary-text);
-}
-
-.tab-count {
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
+    font-size: 24px;
+    font-weight: 700;
 }
 
 .page-actions {
@@ -2321,19 +2277,6 @@ onMounted(() => {
 
 }
 
-/* Landscape Mobile 橫向手機 */
-@media (max-width: 768px) and (orientation: landscape) {
-    .split-view-container {
-        flex-direction: row;
-    }
-
-    .main-panel {
-        width: 50% !important;
-        height: 100%;
-    }
-
-}
-
 /* List Header Actions */
 .list-header-actions {
     display: flex;
@@ -2661,30 +2604,4 @@ onMounted(() => {
 
 }
 
-@media (max-width: 640px) {
-    .page-top {
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .tabs {
-        flex-basis: 100%;
-    }
-
-    .tabs button {
-        flex: 1 0 auto;
-        justify-content: center;
-        padding: 0 10px;
-        font-size: 16px;
-    }
-
-    .page-actions {
-        flex-basis: 100%;
-    }
-
-    .page-action {
-        flex: 1;
-        padding: 0 8px;
-    }
-}
 </style>
