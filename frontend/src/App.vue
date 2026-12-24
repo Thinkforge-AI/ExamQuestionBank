@@ -598,7 +598,6 @@ main.main-content {
   bottom: 0;
   width: 280px;
   background: var(--surface);
-  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.15);
   z-index: 3001;
   transform: translateX(100%);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -607,6 +606,7 @@ main.main-content {
 }
 
 .drawer-content.show {
+  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.15);
   transform: translateX(0);
 }
 

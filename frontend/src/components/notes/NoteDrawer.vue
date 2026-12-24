@@ -374,7 +374,6 @@ function formatDate(isoString) {
   height: 100%;
   height: 100dvh;
   background: var(--surface);
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.15);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s;
   z-index: 2;
   display: flex;
@@ -385,6 +384,10 @@ function formatDate(isoString) {
 .note-drawer.is-resizing {
   transition: none;
   user-select: none; /* Prevent selection while dragging */
+}
+
+.note-drawer.open {
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.15);
 }
 
 /* Right Side Positioning */
