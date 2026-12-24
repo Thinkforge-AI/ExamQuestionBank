@@ -475,10 +475,6 @@ header h1 {
 }
 
 /* Navigation */
-nav.desktop-nav {
-  height: 100%;
-}
-
 /* Helper Classes for Responsive Visibility */
 .hidden-tablet {
   display: flex !important;
@@ -518,30 +514,30 @@ nav.desktop-nav {
 }
 
 
-nav a {
-  padding: 0 12px;
-  text-decoration: none;
+.desktop-nav {
+  align-items: center;
+  gap: 2px;
+}
+
+.desktop-nav a {
+  padding: 8px 12px;
+  border-radius: 10px;
   color: var(--text-secondary);
   font-size: 15px;
   font-weight: 600;
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s ease;
-  cursor: pointer;
-  white-space: nowrap; /* Prevent text wrapping */
-  flex-shrink: 0; /* Prevent items from shrinking */
-  display: flex;
-  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-nav a:hover {
-  color: var(--primary);
-  background: transparent;
+.desktop-nav a:hover {
+  background: var(--surface-muted);
+  color: var(--text-primary);
 }
 
-nav a.active {
+.desktop-nav a.active {
+  background: var(--primary-soft);
   color: var(--primary);
-  border-bottom-color: var(--primary);
-  background: transparent;
 }
 
 /* 首頁：header 透明，疊在滿版的第一屏上面 */
