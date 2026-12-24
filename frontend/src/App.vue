@@ -389,6 +389,10 @@ header h1 {
   font-size: 15px;
 }
 
+.user-menu-who .admin-badge {
+  margin-left: auto;
+}
+
 .user-menu-who small {
   flex-basis: 100%;
   color: var(--text-secondary);
