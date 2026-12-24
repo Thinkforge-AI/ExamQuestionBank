@@ -17,15 +17,24 @@ const mapQuestionList = (list) => {
     .filter(Boolean)
 }
 
+// 標籤可以是陣列，也可以是逗號分隔的字串
+const toIdList = (tags) => {
+  const ids = (Array.isArray(tags) ? tags : String(tags || '').split(',')).map(Number).filter(Boolean)
+  return ids.length ? ids : null
+}
+
 const questionService = {
   // Get questions with filters
   async getQuestions(params = {}) {
     const { data, error } = await supabase.rpc('get_questions', {
       p_subject: params.subject || null,
       p_difficulty: params.difficulty || null,
-      p_type: params.type || null,
+      p_type: params.type || params.question_type || null,
       p_year: params.year ? parseInt(params.year) : null,
       p_keyword: params.keyword || null,
+      p_category: params.category || null,
+      p_tag_ids: toIdList(params.tags),
+      p_tag_mode: params.tag_mode || 'or',
       p_page: params.page || 1,
       p_page_size: params.page_size || 20
     })
@@ -37,6 +46,25 @@ const questionService = {
       return { data: mapQuestionList(data) }
     }
     return { data }
+  },
+
+  // 題庫裡實際有的科目、類科和年度，給篩選選單用。沒登入時讀不到，會拿到空的清單
+  async getFacets() {
+    const PAGE = 1000 // 一次最多拿這麼多列
+    const rows = []
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase.from('question')
+        .select('subject, category, year').order('id').range(from, from + PAGE - 1)
+      if (error) throw new Error(error.message)
+      rows.push(...data)
+      if (data.length < PAGE) break
+    }
+    const distinct = (key) => [...new Set(rows.map((row) => row[key]).filter(Boolean))]
+    return {
+      subjects: distinct('subject').sort(),
+      categories: distinct('category').sort(),
+      years: distinct('year').sort((a, b) => b - a)
+    }
   },
 
   // Get single question detail

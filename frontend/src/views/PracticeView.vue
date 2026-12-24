@@ -3,47 +3,23 @@
         <!-- Main Content Panel -->
         <div class="main-panel" :style="mainPanelStyle">
             <div class="container">
-                <!-- Practice Modes -->
-                <h2 class="section-title">選擇練習模式</h2>
-                <div class="practice-modes">
-                    <div class="mode-card historical-card" @click="startPractice('historical')">
-                        <div class="mode-icon">題</div>
-                        <div class="mode-title">歷屆考題</div>
-                        <div class="mode-desc">按年度練習歷屆考題</div>
-                    </div>
-                    <div class="mode-card mock-exam-card" @click="openMockExamDialog">
-                        <div class="mode-icon">模</div>
-                        <div class="mode-title">模擬考題</div>
-                        <div class="mode-desc">自訂題目組合模擬測驗</div>
-                    </div>
-                    <div class="mode-card wrong-card" @click="setTab('wrong')">
-                        <div class="mode-icon">錯</div>
-                        <div class="mode-title">錯題</div>
-                        <div class="mode-desc">複習答錯的題目</div>
-                    </div>
-                    <div class="mode-card bookmark-card" @click="setTab('bookmarks')">
-                        <div class="mode-icon">藏</div>
-                        <div class="mode-title">收藏</div>
-                        <div class="mode-desc">複習已收藏的題目</div>
-                    </div>
-                </div>
-
-                <!-- Tabs (Moved above search) -->
-                <div class="tabs">
-                    <button :class="{ active: currentTab === 'questions' }" @click="setTab('questions')">題目列表</button>
-                    <button :class="{ active: currentTab === 'exams' }" @click="setTab('exams')">考卷列表</button>
-                    <button :class="{ active: currentTab === 'wrong' }" @click="setTab('wrong')">錯題本 ({{
-                        wrongQuestions.length
-                        }})</button>
-                    <button :class="{ active: currentTab === 'bookmarks' }" @click="setTab('bookmarks')">收藏題目 ({{
-                        bookmarks.length
-                        }})</button>
+                <div class="page-top">
+                    <nav class="tabs" aria-label="練習內容">
+                        <button v-for="tab in TABS" :key="tab.key" :class="{ active: currentTab === tab.key }"
+                            :aria-current="currentTab === tab.key ? 'page' : undefined" @click="setTab(tab.key)">
+                            {{ tab.name }}
+                            <span v-if="tabCounts[tab.key]" class="tab-count">{{ tabCounts[tab.key] }}</span>
+                        </button>
+                    </nav>
+                    <button class="mock-exam-button" @click="openMockExamDialog">
+                        <i class="bi bi-stopwatch" aria-hidden="true"></i> 模擬考
+                    </button>
                 </div>
 
                 <!-- Question List Tab Content -->
                 <div v-if="currentTab === 'questions'">
                     <QuestionList ref="questionListRef" mode="practice" :show-header="false" :show-mode-toggle="false"
-                        :show-source-filter="true" :tags="tagOptions" :search-results="searchResults"
+                        :show-source-filter="true" :tags="tagOptions" :facets="facets" :search-results="searchResults"
                         :search-loading="isSearching" :total-search-count="searchTotalCount"
                         :external-filters="searchFilters" :search-page="searchPage"
                         :search-page-size-value="searchPageSize" @search-questions="handleQuestionListSearch"
@@ -103,8 +79,7 @@
                         <!-- Custom item actions for practice mode -->
                         <template #item-actions="{ item }">
                             <button class="btn btn-sm" @click="startSingleQuizFromSearch(item)">練習</button>
-                            <button class="btn btn-sm btn-outline" @click="startAskAiFromSearch(item)">Ask
-                                AI</button>
+                            <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromSearch(item)"><i class="bi bi-stars"></i></button>
                         </template>
                     </QuestionList>
                 </div>
@@ -158,52 +133,27 @@
                 </div>
 
                 <!-- Exams Tab -->
-                <section v-if="currentTab === 'exams' && !quizMode" class="content-section">
+                <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
                     <div v-else-if="!practiceExams.length" class="empty">目前尚無考卷</div>
-                    <div v-else>
-                        <!-- 管理員建立的考卷 -->
-                        <div v-if="adminExams.length" class="exam-section">
-                            <div class="section-header">
-                                <h3>歷屆考卷</h3>
-                            </div>
-                            <div class="exam-list">
-                                <div v-for="exam in adminExams" :key="exam.id" class="exam-item">
-                                    <div class="exam-info">
-                                        <span class="exam-name">{{ exam.name }}</span>
-                                        <span class="exam-meta">{{ exam.question_count }} 題</span>
-                                    </div>
-                                    <button class="btn btn-primary" @click="viewExam(exam.id)">開始測驗</button>
+                    <div v-for="group in examGroups" v-else :key="group.title" class="exam-section">
+                        <h2>{{ group.title }}</h2>
+                        <div class="exam-list">
+                            <div v-for="exam in group.exams" :key="exam.id" class="exam-item">
+                                <div class="exam-info">
+                                    <div class="exam-name">{{ exam.title }}</div>
+                                    <div class="exam-meta">{{ exam.meta }}</div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- 我的考卷 -->
-                        <div v-if="myExams.length" class="exam-section">
-                            <div class="section-header">
-                                <h3>我的考卷</h3>
-                            </div>
-                            <div class="exam-list">
-                                <div v-for="exam in myExams" :key="exam.id" class="exam-item">
-                                    <div class="exam-info">
-                                        <span class="exam-name">{{ exam.name }}</span>
-                                        <span class="exam-meta">{{ exam.question_count }} 題</span>
-                                    </div>
-                                    <button class="btn btn-primary" @click="viewExam(exam.id)">開始測驗</button>
-                                </div>
+                                <button class="btn btn-primary" @click="viewExam(exam.id)">開始測驗</button>
                             </div>
                         </div>
                     </div>
                 </section>
 
                 <!-- Wrong Questions Tab -->
-                <section v-if="currentTab === 'wrong' && !quizMode" class="content-section">
-                    <div class="section-header">
-                        <h3>錯題本</h3>
-                        <div class="section-actions">
-                            <button v-if="wrongQuestions.length" class="btn btn-primary"
-                                @click="startQuiz(wrongQuestions, 'wrong')">全部重測</button>
-                        </div>
+                <section v-if="currentTab === 'wrong' && !quizMode">
+                    <div v-if="wrongQuestions.length" class="section-actions">
+                        <button class="btn btn-primary" @click="startQuiz(wrongQuestions, 'wrong')">全部重測</button>
                     </div>
                     <QuestionList 
                         mode="practice" 
@@ -244,26 +194,22 @@
                         <!-- Custom item actions -->
                         <template #item-actions="{ item }">
                             <button class="btn btn-sm" @click="startSingleQuiz(item)">重測</button>
-                            <button class="btn btn-sm" 
-                                :class="{ 'btn-flashcard-added': item.is_in_flashcard }"
+                            <button class="btn btn-icon" :class="{ on: item.is_in_flashcard }"
+                                :title="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
+                                :aria-label="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
                                 @click="toggleFlashcard(item)">
-                                <i :class="item.is_in_flashcard ? 'bi bi-bookmark-x-fill' : 'bi bi-bookmark-plus'"></i>
-                                {{ item.is_in_flashcard ? '移除快閃卡' : '加入快閃卡' }}
+                                <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
-                            <button class="btn btn-sm btn-secondary" @click="markReviewed(item.id)">已複習</button>
-                            <button class="btn btn-sm btn-outline" @click="startAskAiFromQuestion(item)">Ask AI</button>
+                            <button class="btn btn-icon" title="標記為已複習" aria-label="標記為已複習" @click="markReviewed(item.id)"><i class="bi bi-check2"></i></button>
+                            <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromQuestion(item)"><i class="bi bi-stars"></i></button>
                         </template>
                     </QuestionList>
                 </section>
 
                 <!-- Bookmarks Tab -->
-                <section v-if="currentTab === 'bookmarks' && !quizMode" class="content-section">
-                    <div class="section-header">
-                        <h3>收藏題目</h3>
-                        <div class="section-actions">
-                            <button v-if="bookmarks.length" class="btn btn-primary"
-                                @click="startQuiz(bookmarks, 'bookmark')">全部練習</button>
-                        </div>
+                <section v-if="currentTab === 'bookmarks' && !quizMode">
+                    <div v-if="bookmarks.length" class="section-actions">
+                        <button class="btn btn-primary" @click="startQuiz(bookmarks, 'bookmark')">全部練習</button>
                     </div>
                     <QuestionList 
                         mode="practice" 
@@ -299,14 +245,14 @@
                         <!-- Custom item actions -->
                         <template #item-actions="{ item }">
                             <button class="btn btn-sm" @click="startSingleQuiz(item)">練習</button>
-                            <button class="btn btn-sm" 
-                                :class="{ 'btn-flashcard-added': item.is_in_flashcard }"
+                            <button class="btn btn-icon" :class="{ on: item.is_in_flashcard }"
+                                :title="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
+                                :aria-label="item.is_in_flashcard ? '從快閃卡移除' : '加入快閃卡'"
                                 @click="toggleFlashcard(item)">
-                                <i :class="item.is_in_flashcard ? 'bi bi-bookmark-x-fill' : 'bi bi-bookmark-plus'"></i>
-                                {{ item.is_in_flashcard ? '移除快閃卡' : '加入快閃卡' }}
+                                <i :class="item.is_in_flashcard ? 'bi bi-journal-minus' : 'bi bi-journal-plus'"></i>
                             </button>
-                            <button class="btn btn-sm btn-danger" @click="removeBookmark(item.question)">移除</button>
-                            <button class="btn btn-sm btn-outline" @click="startAskAiFromQuestion(item)">Ask AI</button>
+                            <button class="btn btn-icon" title="取消收藏" aria-label="取消收藏" @click="removeBookmark(item.question)"><i class="bi bi-bookmark-x"></i></button>
+                            <button class="btn btn-icon" title="問 AI" aria-label="問 AI" @click="startAskAiFromQuestion(item)"><i class="bi bi-stars"></i></button>
                         </template>
                     </QuestionList>
                 </section>
@@ -501,6 +447,14 @@ const focusQuestionId = computed(() => {
     return parseInt(f) || null
 })
 
+const TABS = [
+    { key: 'questions', name: '題目' },
+    { key: 'exams', name: '歷屆考卷' },
+    { key: 'wrong', name: '錯題本' },
+    { key: 'bookmarks', name: '收藏' }
+]
+const tabCounts = computed(() => ({ wrong: wrongQuestions.value.length, bookmarks: bookmarks.value.length }))
+
 const setTab = (tab) => {
     router.push({ path: '/practice', query: { ...route.query, tab } })
 }
@@ -531,6 +485,7 @@ const searchFilters = ref({
 })
 const selectedQuestionIds = ref([])
 const tagOptions = ref([])
+const facets = ref(undefined)
 const searchResults = ref([])
 const showSearchResults = ref(false)
 const isSearching = ref(false)
@@ -587,13 +542,25 @@ const correctAnswerLabel = computed(() => {
     return currentOptions.value.filter(o => o.is_correct).map(o => `${getLabel(o.order)}. ${o.content}`).join('、')
 })
 
-// Computed: separate admin exams and user's own exams
-const adminExams = computed(() => {
-    return practiceExams.value.filter(exam => exam.created_by_admin)
-})
-
-const myExams = computed(() => {
-    return practiceExams.value.filter(exam => !exam.created_by_admin)
+// 考卷依年度分組，新的在前。年度、類科和科目都寫在名稱裡，例如「114年 華語領隊人員-觀光資源概要」。
+// 沒公開的是自己組的考卷，另外放最後
+const examGroups = computed(() => {
+    const groups = new Map()
+    for (const exam of practiceExams.value) {
+        const [, year, rest] = exam.name.match(/^\s*(\d{2,3})\s*年\s*(.+)$/) || []
+        const order = exam.publish === false ? -1 : Number(year) || 0
+        const title = order === -1 ? '我的考卷' : order ? `${order} 年` : '其他考卷'
+        const [category, subject] = order > 0 ? rest.split(/\s*[-－]\s*/, 2) : []
+        if (!groups.has(order)) groups.set(order, { title, order, exams: [] })
+        groups.get(order).exams.push({
+            id: exam.id,
+            title: subject || (order > 0 ? rest : exam.name),
+            meta: [subject && category, `${exam.question_count || 0} 題`].filter(Boolean).join('，')
+        })
+    }
+    const list = [...groups.values()].sort((a, b) => b.order - a.order)
+    for (const group of list) group.exams.sort((a, b) => a.meta.localeCompare(b.meta, 'zh-Hant') || a.title.localeCompare(b.title, 'zh-Hant'))
+    return list
 })
 
 // Computed: how many questions available for mock exam based on selected sources
@@ -810,6 +777,14 @@ const loadTags = async () => {
     }
 }
 
+const loadFacets = async () => {
+    try {
+        facets.value = await questionService.getFacets()
+    } catch (err) {
+        console.error('載入篩選選項失敗:', err)
+    }
+}
+
 // ---- Search state <-> URL ------------------------------------------------
 // The question search lives in the URL (?tab=questions&page=3&size=50&q=…),
 // so refresh, a copied link, and browser Back/Forward all reopen the same page.
@@ -830,19 +805,25 @@ const parseSearchQuery = (query) => {
         search: String(firstQuery(query.q)),
         subject: String(firstQuery(query.subject)),
         difficulty: String(firstQuery(query.difficulty)),
+        year: String(firstQuery(query.year)),
+        category: String(firstQuery(query.category)),
+        question_type: String(firstQuery(query.type)),
         source: SOURCES.includes(source) ? source : 'all'
     }
 }
 
 // Only non-default values are written, so a plain /practice URL stays clean.
-const buildSearchQuery = ({ page, size, search, subject, difficulty, source }) => {
+const buildSearchQuery = ({ page, size, search, subject, difficulty, year, category, question_type, source }) => {
     const query = { ...route.query }
-    for (const key of ['page', 'size', 'q', 'subject', 'difficulty', 'source']) delete query[key]
+    for (const key of ['page', 'size', 'q', 'subject', 'difficulty', 'year', 'category', 'type', 'source']) delete query[key]
     if (page > 1) query.page = String(page)
     if (size !== DEFAULT_PAGE_SIZE) query.size = String(size)
     if (search) query.q = search
     if (subject) query.subject = subject
     if (difficulty) query.difficulty = difficulty
+    if (year) query.year = year
+    if (category) query.category = category
+    if (question_type) query.type = question_type
     if (source && source !== 'all') query.source = source
     return query
 }
@@ -904,6 +885,9 @@ const searchQuestions = async (page = 1) => {
         if (searchFilters.value.search) params.keyword = searchFilters.value.search
         if (searchFilters.value.subject) params.subject = searchFilters.value.subject
         if (searchFilters.value.difficulty) params.difficulty = searchFilters.value.difficulty
+        if (searchFilters.value.year) params.year = searchFilters.value.year
+        if (searchFilters.value.category) params.category = searchFilters.value.category
+        if (searchFilters.value.question_type) params.type = searchFilters.value.question_type
         if (searchFilters.value.source && searchFilters.value.source !== 'all') {
             params.source = searchFilters.value.source
         }
@@ -976,11 +960,14 @@ const handleQuestionListSearch = (filters, page, pageSize) => {
         search: filters.search ?? searchFilters.value.search,
         subject: filters.subject ?? searchFilters.value.subject,
         difficulty: filters.difficulty ?? searchFilters.value.difficulty,
+        year: filters.year ?? searchFilters.value.year,
+        category: filters.category ?? searchFilters.value.category,
+        question_type: filters.question_type ?? searchFilters.value.question_type,
         source: filters.source ?? searchFilters.value.source
     }
     // New filters or page size make the old page meaningless: start from page 1.
     const current = parseSearchQuery(route.query)
-    const filtersChanged = ['search', 'subject', 'difficulty', 'source'].some((k) => (next[k] || '') !== (current[k] || ''))
+    const filtersChanged = ['search', 'subject', 'difficulty', 'year', 'category', 'question_type', 'source'].some((k) => (next[k] || '') !== (current[k] || ''))
     if (filtersChanged || next.size !== current.size) next.page = 1
     navigateSearch(next)
 }
@@ -1000,6 +987,9 @@ watch(
             search: state.search,
             subject: state.subject,
             difficulty: state.difficulty,
+            year: state.year,
+            category: state.category,
+            question_type: state.question_type,
             source: state.source
         }
         searchPageSize.value = state.size
@@ -1366,12 +1356,6 @@ const openChatFromSearchQuestion = async (question) => {
     } catch (e) {
         console.error('Failed to load question options for AI:', e)
         openChat(`題目：${content}\n\n請幫我解析這道題目`)
-    }
-}
-
-const startPractice = (mode) => {
-    if (mode === 'historical' && practiceExams.value.length) {
-        viewExam(practiceExams.value[0].id)
     }
 }
 
@@ -1844,6 +1828,7 @@ watch([focusedQuestionEl, () => loadingWrong.value], async ([el, loading]) => {
 onMounted(() => {
     loadData()
     loadTags()
+    loadFacets()
     window.addEventListener('resize', handleResize)
 
     // Detect CiteRight extension by checking for its floating button injected into the DOM
@@ -1993,12 +1978,6 @@ onUnmounted(() => {
     overflow: hidden;
 }
 
-.section-title {
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--text-primary);
-    margin-bottom: 18px;
-}
 
 /* Search Section */
 .search-section {
@@ -2204,115 +2183,27 @@ onUnmounted(() => {
 }
 
 /* Practice Mode Cards */
-.practice-modes {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-bottom: 26px;
-}
 
-.mode-card {
-    background: var(--surface);
-    padding: 22px 18px;
-    border-radius: 12px;
-    text-align: left;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
-    border: 1px solid var(--border);
-    cursor: pointer;
-    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-}
 
-.mode-card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(47, 95, 144, 0.25);
-    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
-}
 
-.mode-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    display: grid;
-    place-items: center;
-    font-weight: 800;
-    font-size: 13px;
-    margin-bottom: 10px;
-    letter-spacing: 0.05em;
-}
 
-.mode-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 6px;
-}
 
-.mode-desc {
-    font-size: 13px;
-    color: var(--text-secondary);
-}
 
 /* Historical Exam Card - Blue theme */
-.historical-card {
-    background: linear-gradient(135deg, var(--primary-soft) 0%, var(--primary-soft) 100%);
-    border: 1px solid rgba(59, 130, 246, 0.3);
-}
 
-.historical-card .mode-icon {
-    background: rgba(59, 130, 246, 0.15);
-    color: var(--primary-text);
-}
 
-.historical-card:hover {
-    border-color: rgba(59, 130, 246, 0.5);
-}
 
 /* Mock Exam Card - Purple theme */
-.mock-exam-card {
-    background: linear-gradient(135deg, var(--icon-purple-bg) 0%, var(--primary-soft) 100%);
-    border: 1px solid rgba(128, 90, 200, 0.35);
-}
 
-.mock-exam-card .mode-icon {
-    background: rgba(128, 90, 200, 0.15);
-    color: var(--icon-purple-fg);
-}
 
-.mock-exam-card:hover {
-    border-color: rgba(128, 90, 200, 0.5);
-}
 
 /* Wrong Questions Card - Red/Orange theme */
-.wrong-card {
-    background: linear-gradient(135deg, var(--danger-soft) 0%, var(--danger-soft) 100%);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
 
-.wrong-card .mode-icon {
-    background: rgba(239, 68, 68, 0.12);
-    color: var(--danger);
-}
 
-.wrong-card:hover {
-    border-color: rgba(239, 68, 68, 0.5);
-}
 
 /* Bookmark Card - Amber/Gold theme */
-.bookmark-card {
-    background: linear-gradient(135deg, var(--warning-soft) 0%, var(--warning-soft) 100%);
-    border: 1px solid rgba(245, 158, 11, 0.35);
-}
 
-.bookmark-card .mode-icon {
-    background: rgba(245, 158, 11, 0.15);
-    color: var(--warning);
-}
 
-.bookmark-card:hover {
-    border-color: rgba(245, 158, 11, 0.55);
-}
 
 /* Floating AI Button */
 .floating-ai-btn {
@@ -2541,47 +2432,81 @@ onUnmounted(() => {
     border-top: 1px solid var(--border);
 }
 
-/* Tabs */
-.tabs {
+/* 分頁和模擬考 */
+.page-top {
     display: flex;
-    gap: 8px;
-    margin-bottom: 24px;
-    background: var(--surface);
-    padding: 6px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    overflow-x: auto; /* Allow scrolling on very small screens */
-    scrollbar-width: none; /* Hide scrollbar for Firefox */
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
 }
 
-.tabs::-webkit-scrollbar {
-    display: none; /* Hide scrollbar for Chrome/Safari */
+.tabs {
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 
 .tabs button {
-    flex: 1;
-    padding: 10px 16px;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 15px;
-    font-weight: 500;
-    cursor: pointer;
-    border-radius: 8px;
-    transition: all 0.2s;
-    white-space: nowrap;
-    min-height: 44px; /* Touch target */
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tabs button:hover {
+    color: var(--text-primary);
 }
 
 .tabs button.active {
-    background: var(--primary);
-    color: #f7f9fc;
-    border-color: var(--primary);
-    box-shadow: 0 10px 24px rgba(47, 95, 144, 0.16);
+    background: var(--primary-soft);
+    color: var(--primary-text);
 }
+
+.tab-count {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.mock-exam-button {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mock-exam-button:hover {
+    background: var(--primary-hover);
+}
+
+.section-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+
+
+
 
 /* Content Section */
 .content-section {
@@ -2614,21 +2539,39 @@ onUnmounted(() => {
 }
 
 .exam-section {
-    margin-bottom: 32px;
+    margin-bottom: 28px;
 }
 
-.exam-section:last-child {
-    margin-bottom: 0;
+.exam-section h2 {
+    margin: 0 0 12px;
+    color: var(--text-primary);
+    font-size: 20px;
+    font-weight: 700;
 }
 
-.exam-list,
+.exam-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+    gap: 12px;
+}
+
 .question-list {
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-.exam-item,
+.exam-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
 .question-item {
     display: flex;
     justify-content: space-between;
@@ -2671,14 +2614,15 @@ onUnmounted(() => {
 }
 
 .exam-name {
-    font-weight: 700;
     color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 600;
 }
 
 .exam-meta {
-    font-size: 13px;
+    margin-top: 2px;
     color: var(--text-secondary);
-    margin-left: 12px;
+    font-size: 13px;
 }
 
 .question-text {
@@ -2900,9 +2844,6 @@ onUnmounted(() => {
 @media (max-width: 1024px) {
 
     .stats-section,
-    .practice-modes {
-        grid-template-columns: repeat(2, 1fr);
-    }
 
     .container {
         padding: 16px;
@@ -2912,15 +2853,7 @@ onUnmounted(() => {
         min-width: 350px;
     }
 
-    .mode-card {
-        padding: 18px 14px;
-    }
 
-    .mode-icon {
-        width: 32px;
-        height: 32px;
-        font-size: 12px;
-    }
 
     .quiz-header {
         flex-wrap: wrap;
@@ -3035,36 +2968,12 @@ onUnmounted(() => {
         padding: 14px 10px;
     }
 
-    .section-title {
-        font-size: 16px;
-        margin-bottom: 14px;
-    }
 
     .stats-section,
-    .practice-modes {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
-    }
 
-    .mode-card {
-        padding: 16px 12px;
-    }
 
-    .mode-icon {
-        width: 28px;
-        height: 28px;
-        font-size: 11px;
-        margin-bottom: 8px;
-    }
 
-    .mode-title {
-        font-size: 14px;
-        margin-bottom: 4px;
-    }
 
-    .mode-desc {
-        font-size: 11px;
-    }
 
     /* Search responsive for mobile */
     .search-section {
@@ -3107,16 +3016,7 @@ onUnmounted(() => {
         padding: 2px 6px;
     }
 
-    .tabs {
-        gap: 6px;
-        margin-bottom: 14px;
-    }
 
-    .tabs button {
-        padding: 8px 12px;
-        font-size: 13px;
-        flex: 1;
-    }
 
     .content-section {
         padding: 16px;
@@ -3242,25 +3142,9 @@ onUnmounted(() => {
         padding: 10px 8px;
     }
 
-    .section-title {
-        font-size: 15px;
-    }
 
-    .practice-modes {
-        grid-template-columns: 1fr;
-        gap: 8px;
-    }
 
-    .mode-card {
-        padding: 14px 12px;
-    }
 
-    .tabs button {
-        padding: 8px 12px;
-        font-size: 13px;
-        flex: 0 0 auto; /* Allow shrinking/growing but respect content */
-        min-width: 80px; /* Minimum width for tap */
-    }
 
     .content-section {
         padding: 12px;
@@ -3335,9 +3219,6 @@ onUnmounted(() => {
         border-top: none;
     }
 
-    .practice-modes {
-        grid-template-columns: repeat(4, 1fr);
-    }
 }
 
 /* Ensure AI Chat Interface fills the panel */
@@ -3646,42 +3527,14 @@ onUnmounted(() => {
 /* Tablet/Medium screens (768px and below) */
 @media (max-width: 768px) {
     /* Switch mode cards to 2-column layout */
-    .practice-modes {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 12px;
-    }
     
     /* Reduce mode card padding */
-    .mode-card {
-        padding: 18px 14px;
-    }
     
-    .mode-icon {
-        width: 32px;
-        height: 32px;
-        font-size: 12px;
-    }
     
-    .mode-title {
-        font-size: 14px;
-    }
     
-    .mode-desc {
-        font-size: 12px;
-    }
     
-    /* Make tabs wrap properly */
-    .tabs {
-        flex-wrap: wrap;
-        gap: 6px;
-    }
     
-    .tabs button {
-        flex: 0 1 auto;
-        padding: 8px 12px;
-        font-size: 13px;
-        white-space: nowrap;
-    }
+    
     
     /* Adjust container padding and OVERRIDE global max-width constraint */
     .container {
@@ -3727,22 +3580,42 @@ onUnmounted(() => {
 /* Small screens (480px and below) */
 @media (max-width: 480px) {
     /* Stack mode cards to single column on very small screens */
-    .practice-modes {
-        grid-template-columns: 1fr;
-    }
     
-    /* Make tabs scrollable horizontally */
+    
+    
+    
+}
+
+@media (max-width: 640px) {
+    .page-top {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
     .tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
+        flex-basis: 100%;
     }
-    
+
     .tabs button {
-        flex-shrink: 0;
-    }
-    
-    .section-title {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding: 0 10px;
         font-size: 16px;
+    }
+
+    .mock-exam-button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .exam-item {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .exam-item .btn {
+        flex-shrink: 0;
+        width: auto;
     }
 }
 </style>

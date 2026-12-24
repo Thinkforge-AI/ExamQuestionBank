@@ -4,7 +4,7 @@ import { shallowMount } from '@vue/test-utils'
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 import QuestionList from './QuestionList.vue'
-import QuestionFilterPanel from './common/QuestionFilterPanel.vue'
+import PracticeFilterBar from './common/PracticeFilterBar.vue'
 
 describe('QuestionList', () => {
   it('clears a source from the URL when the filters are reset', async () => {
@@ -12,7 +12,7 @@ describe('QuestionList', () => {
       props: { mode: 'practice', listMode: 'search', externalFilters: { source: 'wrong', subject: '民法' } }
     })
 
-    wrapper.findComponent(QuestionFilterPanel).vm.$emit('reset')
+    wrapper.findComponent(PracticeFilterBar).vm.$emit('reset')
     const [filters, page] = wrapper.emitted('search-questions').at(-1)
     expect(filters.source).toBe('all')
     expect(filters.subject).toBe('')

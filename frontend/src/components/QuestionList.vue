@@ -92,7 +92,9 @@
 
     <!-- Search/Practice Mode: QuestionFilterPanel -->
     <div v-if="(viewMode === 'search' || mode === 'practice') && listMode === 'search'" class="filter-panel-container">
-      <QuestionFilterPanel v-model="searchFilters" :tags="tags" :loading="searchLoading" :total-count="totalSearchCount"
+      <PracticeFilterBar v-if="mode === 'practice'" v-model="searchFilters" :tags="tags" :facets="facets"
+        @search="handleSearch" @reset="handleResetFilters" />
+      <QuestionFilterPanel v-else v-model="searchFilters" :tags="tags" :loading="searchLoading" :total-count="totalSearchCount"
         @search="handleSearch" @reset="handleResetFilters" />
     </div>
 
@@ -146,6 +148,7 @@
           <input type="checkbox" :checked="isAllSelected" @change="toggleSelectAll">
           <span>全選本頁 ({{ filteredQuestions.length }} 題)</span>
         </label>
+        <span v-if="mode === 'practice'" class="list-total">共 {{ totalSearchCount }} 題</span>
       </div>
 
       <div v-for="item in filteredQuestions" :key="item.id" class="search-question-item"
@@ -153,7 +156,16 @@
         :class="{ selected: selectedIds.includes(item.id) }" @click="toggleCheck(item.id)">
         <input type="checkbox" :checked="selectedIds.includes(item.id)" class="search-question-checkbox" @click.stop
           @change="toggleCheck(item.id)" />
-        <div class="search-question-info">
+        <div v-if="mode === 'practice'" class="search-question-info">
+          <div class="search-question-content">{{ item.question_content || item.content }}</div>
+          <div class="question-meta">
+            <span v-for="text in getMeta(item)" :key="text">{{ text }}</span>
+            <slot name="item-extra-badges" :item="item"></slot>
+            <span v-if="item.is_bookmarked"><i class="bi bi-bookmark-fill" aria-hidden="true"></i> 已收藏</span>
+            <span v-if="item.is_in_flashcard"><i class="bi bi-card-text" aria-hidden="true"></i> 快閃卡</span>
+          </div>
+        </div>
+        <div v-else class="search-question-info">
           <div class="search-question-badges">
             <span v-if="item.question_subject || item.subject" class="search-badge search-badge-subject">{{
               item.question_subject || item.subject }}</span>
@@ -215,6 +227,7 @@
 import { ref, computed, watch } from 'vue'
 import QuestionItem from './QuestionItem.vue'
 import QuestionFilterPanel from './common/QuestionFilterPanel.vue'
+import PracticeFilterBar from './common/PracticeFilterBar.vue'
 import PaginationControl from './common/PaginationControl.vue'
 import SelectionToolbar from './common/SelectionToolbar.vue'
 
@@ -283,6 +296,11 @@ const props = defineProps({
   tags: {
     type: Array,
     default: () => []
+  },
+  // 篩選選單的選項：{ subjects, categories, years }
+  facets: {
+    type: Object,
+    default: undefined
   },
   searchResults: {
     type: Array,
@@ -406,8 +424,19 @@ const emptyText = computed(() => {
 })
 
 const getDifficultyLabel = (difficulty) => {
-  const labels = { easy: '簡單', medium: '中等', hard: '困難' }
+  const labels = { easy: '簡單', normal: '普通', medium: '中等', hard: '困難', insane: '地獄' }
   return labels[difficulty] || difficulty
+}
+
+// 題目下面那行小字。標籤常常就是年度、類科或科目，重複的不再列一次
+const getMeta = (item) => {
+  const { year, category } = item
+  const subject = item.question_subject || item.subject
+  const known = [subject, year && `${year} 年`, category].filter(Boolean)
+  const tags = (item.tags || []).map((tag) => tag.name).filter((name) => ![subject, category, String(year)].includes(name))
+  // 幾乎每題都是「普通」，只標出不是的
+  const difficulty = item.difficulty && item.difficulty !== 'normal' ? [getDifficultyLabel(item.difficulty)] : []
+  return [...new Set([...known, ...tags, ...difficulty])]
 }
 
 const isAllSelected = computed(() => {
@@ -468,6 +497,7 @@ const handleResetFilters = () => {
     subject: '',
     difficulty: '',
     question_type: '',
+    year: '',
     search: '',
     tags: [],
     tag_mode: 'or',
@@ -986,14 +1016,88 @@ defineExpose({ selectedIds, clearSelection })
   border: none;
 }
 
-.question-list.practice-mode .filter-panel-container {
+.practice-mode .filter-panel-container {
   padding: 0;
   border: none;
   background: transparent;
 }
 
-.question-list.practice-mode .search-questions-list {
+.practice-mode .search-questions-list {
   margin-top: 16px;
+}
+
+.practice-mode .list-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.list-total {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.practice-mode .search-question-item {
+  align-items: center;
+  padding: 16px;
+}
+
+.practice-mode .search-question-content {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* 每列的按鈕：一顆主要的，其他縮成圖示 */
+.practice-mode .search-question-actions :deep(.btn) {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.practice-mode .search-question-actions :deep(.btn:hover) {
+  background: var(--primary-soft);
+}
+
+.practice-mode .search-question-actions :deep(.btn-icon) {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.practice-mode .search-question-actions :deep(.btn-icon.on) {
+  color: var(--primary-text);
+}
+
+.practice-mode .search-question-actions :deep(.btn-icon i) {
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .practice-mode .search-question-content {
+    -webkit-line-clamp: 4;
+  }
+
+  .practice-mode .search-question-actions :deep(.btn) {
+    flex: 0 0 auto;
+  }
 }
 
 .search-question-content {
