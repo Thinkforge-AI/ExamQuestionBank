@@ -1053,6 +1053,17 @@ defineExpose({ selectedIds, clearSelection })
   font-size: 14px;
 }
 
+/* 勾選後的工具列排在列表後面，才會一直浮在畫面下方、分頁列的上面 */
+.practice-mode :deep(.selection-toolbar-wrapper) {
+  order: 1;
+  bottom: 96px;
+  margin-top: 16px;
+}
+
+.practice-mode :deep(.pagination-wrapper) {
+  order: 2;
+}
+
 .start-button {
   display: inline-flex;
   align-items: center;
@@ -1167,6 +1178,30 @@ defineExpose({ selectedIds, clearSelection })
 @media (max-width: 768px) {
   .practice-mode .search-question-content {
     -webkit-line-clamp: 4;
+  }
+
+  .practice-mode :deep(.selection-toolbar-wrapper) {
+    position: fixed;
+    inset: auto 12px 12px;
+    width: auto;
+  }
+
+  .practice-mode :deep(.toolbar-content) {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .practice-mode :deep(.toolbar-info) {
+    padding: 0;
+    background: none;
+  }
+
+  .practice-mode :deep(.toolbar-actions) {
+    flex-wrap: wrap;
+  }
+
+  .practice-mode :deep(.toolbar-btn) {
+    min-height: 44px;
   }
 
   .practice-mode .search-question-item {
