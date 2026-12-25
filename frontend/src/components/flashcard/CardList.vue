@@ -16,7 +16,7 @@
     <div v-if="loading" class="loading">載入中...</div>
     <div v-else-if="cards.length === 0" class="empty">
       <p>尚無快閃卡</p>
-      <p class="hint">從練習頁面的錯題本或收藏題目加入快閃卡</p>
+      <p class="hint">從錯題本或收藏的題目加入快閃卡</p>
     </div>
     <div v-else class="card-list">
       <div v-for="card in cards" :key="card.id" class="list-card">

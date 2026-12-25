@@ -3,7 +3,7 @@
     <p v-if="loading" class="notice">載入中…</p>
     <div v-else-if="loadError" class="notice">
       <p>{{ loadError }}</p>
-      <RouterLink to="/practice">回到練習模式</RouterLink>
+      <RouterLink to="/practice">回到考卷列表</RouterLink>
     </div>
 
     <template v-else>

@@ -195,7 +195,7 @@ const focusQuestionId = computed(() => {
 })
 
 // 錯題本和收藏從頭像選單進來
-const PAGE_TITLES = { exams: '練習模式', wrong: '錯題本', bookmarks: '收藏' }
+const PAGE_TITLES = { exams: '考卷', wrong: '錯題本', bookmarks: '收藏' }
 
 const toast = ref(null)
 const notify = (text, options) => toast.value?.show(text, options)

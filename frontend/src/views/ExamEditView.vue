@@ -1,8 +1,8 @@
 <template>
     <div class="exam-editor">
         <header class="page-header">
-            <RouterLink class="back" :to="isCustom ? '/practice' : '/admin/exams'" :aria-label="isCustom ? '回到練習頁' : '回到考卷管理'"
-                :title="isCustom ? '回到練習頁' : '回到考卷管理'"><i class="bi bi-arrow-left" aria-hidden="true"></i></RouterLink>
+            <RouterLink class="back" :to="isCustom ? '/practice' : '/admin/exams'" :aria-label="isCustom ? '回到考卷列表' : '回到考卷管理'"
+                :title="isCustom ? '回到考卷列表' : '回到考卷管理'"><i class="bi bi-arrow-left" aria-hidden="true"></i></RouterLink>
             <div class="head-text">
                 <h1>{{ examInfo?.id ? '編輯考卷' : '新增考卷' }}</h1>
                 <p v-if="hasChanges" class="unsaved" aria-live="polite">還沒儲存<span>：{{ unsavedSummary }}</span></p>

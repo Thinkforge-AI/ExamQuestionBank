@@ -11,21 +11,23 @@ const route = useRoute()
 
 const tabs = [
   { name: '首頁', path: '/', key: 'landing', icon: 'bi-house-door' },
-  { name: '練習模式', path: '/practice', key: 'practice', icon: 'bi-pencil-square' },
+  { name: '考卷', path: '/practice', key: 'practice', icon: 'bi-journal-text' },
   { name: '快閃卡', path: '/flashcard', key: 'flashcard', icon: 'bi-card-text' },
   { name: '筆記', path: '/notes', key: 'notes', icon: 'bi-journal-bookmark' },
-  { name: '我的考卷', path: '/user-exam', key: 'user-exam', icon: 'bi-journal-text' },
   { name: '學習追蹤', path: '/analytics', key: 'analytics', icon: 'bi-graph-up' },
   { name: '題庫管理', path: '/admin', key: 'admin', adminOnly: true, icon: 'bi-gear' }
 ]
 
 // 個人的東西，放在頭像選單和手機側邊選單，不佔導航欄
 const personalLinks = [
+  { name: '我的考卷', path: '/user-exam', key: 'user-exam', icon: 'bi-folder' },
   { name: '錯題本', path: '/practice?tab=wrong', key: 'wrong', icon: 'bi-journal-x' },
   { name: '收藏', path: '/practice?tab=bookmarks', key: 'bookmarks', icon: 'bi-bookmark' }
 ]
-// 這兩頁的網址也在 /practice 底下，要自己判斷，才不會連「練習模式」一起亮
-const activePersonalLink = computed(() => route.path === '/practice' && personalLinks.find(({ key }) => key === route.query.tab)?.key)
+// 錯題本和收藏的網址也在 /practice 底下，要自己判斷，才不會連「考卷」一起亮
+const activePersonalLink = computed(() => route.path === '/user-exam'
+  ? 'user-exam'
+  : route.path === '/practice' && personalLinks.find(({ key }) => key === route.query.tab)?.key)
 
 // /admin 會轉到 /admin/exams，router-link 認不出來，要自己標
 const isAdminTab = (tab) => tab.key === 'admin' && route.path.startsWith('/admin')
