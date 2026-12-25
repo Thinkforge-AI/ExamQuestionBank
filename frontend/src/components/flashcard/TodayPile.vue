@@ -127,7 +127,7 @@ watch(() => props.cards.length, async (count, before) => {
   padding: 24px 28px;
 }
 
-/* 照片四周留一圈清楚的，中間是深色毛玻璃。照片本身的模糊和漸層就不用了 */
+/* 照片四周留一圈清楚的，中間是毛玻璃，淺色主題是白的、深色主題是深的。照片本身的模糊和漸層就不用了 */
 .question :deep(.blurred),
 .question :deep(.card-photo)::after {
   display: none;
@@ -138,9 +138,10 @@ watch(() => props.cards.length, async (count, before) => {
   z-index: 1;
   margin: 14px;
   padding: 12px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid color-mix(in srgb, var(--surface) 40%, transparent);
   border-radius: 12px;
-  background: rgba(10, 18, 30, 0.6);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  color: var(--text-primary);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
@@ -192,15 +193,12 @@ watch(() => props.cards.length, async (count, before) => {
 }
 
 .photo .subject {
-  color: rgba(255, 255, 255, 0.8);
+  color: inherit;
+  opacity: 0.8;
 }
 
 .photo button {
-  color: #fff;
-}
-
-.question.photo button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
 }
 
 .flip {
