@@ -207,7 +207,7 @@ describe('UserExamView (我的考卷)', () => {
       expect(wrapper.text()).toContain('還沒有考卷')
       await button('建立第一份考卷').trigger('click')
       await flushPromises()
-      expect(router.currentRoute.value.fullPath).toBe('/practice?tab=questions')
+      expect(router.currentRoute.value.fullPath).toBe('/exams/create')
     })
 
     it('offers to reload when loading fails', async () => {

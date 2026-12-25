@@ -10,6 +10,8 @@ const router = createRouter({
     },
     {
       path: '/practice',
+      // 舊的挑題畫面
+      beforeEnter: (to) => (to.query.tab === 'questions' ? { path: '/exams/create' } : true),
       name: 'Practice',
       component: () => import('@/views/PracticeView.vue')
     },

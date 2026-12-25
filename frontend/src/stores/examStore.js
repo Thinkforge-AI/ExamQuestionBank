@@ -414,7 +414,6 @@ export const useExamStore = defineStore('exam', () => {
     getBookmarks: () => examService.getBookmarks(),
     addBookmark: (questionIds) => examService.addBookmark(questionIds),
     removeBookmark: (questionId) => examService.removeBookmark(questionId),
-    createCustomExam: (payload) => examService.createCustomExam(payload),
     getExamsByQuestion: (questionId) => examService.getExamsByQuestion(questionId),
     getExamsByQuestions: (questionIds) => examService.getExamsByQuestions(questionIds),
     getTrends: () => examService.getTrends()

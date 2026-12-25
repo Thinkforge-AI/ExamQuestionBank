@@ -10,7 +10,7 @@
                     <i class="bi bi-shuffle" aria-hidden="true"></i>隨機模擬考
                 </button>
                 <button type="button" class="action" :class="openAttemptExam ? 'action-outline' : 'action-primary'"
-                    @click="router.push('/practice?tab=questions')">
+                    @click="router.push('/exams/create')">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>建立考卷
                 </button>
             </div>
@@ -39,7 +39,7 @@
                 <h2 id="empty-title">還沒有考卷</h2>
                 <p>從題庫挑題組成自己的考卷，可以限時作答、列印，作答後會記下成績。想先試試手感，也可以從歷屆考卷隨機抽題做一次模擬考。</p>
                 <div class="empty-actions">
-                    <button type="button" class="action action-primary" @click="router.push('/practice?tab=questions')">
+                    <button type="button" class="action action-primary" @click="router.push('/exams/create')">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>建立第一份考卷
                     </button>
                     <button type="button" class="action action-outline" @click="openMockExamModal">隨機模擬考</button>
@@ -151,6 +151,10 @@
                         <div class="row-actions">
                             <button type="button" class="action" :class="exam.open_attempt ? 'action-primary' : 'action-outline'" @click="openExam(exam.id)">
                                 {{ exam.open_attempt ? '繼續作答' : '開始作答' }}
+                            </button>
+                            <button v-if="exam.is_owner" type="button" class="icon-btn" :aria-label="`編輯「${exam.name}」`" title="編輯"
+                                @click="router.push(`/exams/${exam.id}/edit`)">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="icon-btn" :aria-label="`列印「${exam.name}」`" title="列印" @click="printExam(exam.id)">
                                 <i class="bi bi-printer" aria-hidden="true"></i>
@@ -877,7 +881,7 @@ defineExpose({ exams, loadExams })
 .list-columns,
 .exam-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 72px 96px 210px 104px 196px;
+    grid-template-columns: minmax(0, 1fr) 72px 96px 210px 104px 240px;
     gap: 16px;
     align-items: center;
     padding: 0 24px;

@@ -78,8 +78,8 @@ export const useExamStore = defineStore('exam-v2', () => {
     }
   }
 
-  const initNewExam = () => {
-    examInfo.value = { id: null, name: '', description: '', time_limit: null, publish: false }
+  const initNewExam = (defaults = {}) => {
+    examInfo.value = { id: null, name: '', description: '', time_limit: null, publish: false, ...defaults }
     originInfo.value = { ...examInfo.value }
     examQuestions.value = []
     originQuestions.value = []
@@ -187,7 +187,7 @@ export const useExamStore = defineStore('exam-v2', () => {
         const newExam = await examApi.createExam({
           name: examInfo.value.name,
           description: examInfo.value.description,
-          time_limit: examInfo.value.time_limit
+          time_limit: Number(examInfo.value.time_limit) || 0
         })
         eid = newExam.id
         examInfo.value.id = eid
@@ -197,7 +197,7 @@ export const useExamStore = defineStore('exam-v2', () => {
         await examApi.updateExam(eid, {
           name: examInfo.value.name,
           description: examInfo.value.description,
-          time_limit: examInfo.value.time_limit
+          time_limit: Number(examInfo.value.time_limit) || 0
         })
       }
 
@@ -213,17 +213,7 @@ export const useExamStore = defineStore('exam-v2', () => {
         }
       }
 
-      // 3. Add new questions
-      for (const q of addedQuestions) {
-        const current = examQuestions.value.find(eq => eq.id === q.id)
-        await examApi.addExamQuestion(eid, {
-          question_id: q.id,
-          order: current?.order ?? q.order,
-          points: current?.points ?? q.points ?? 1
-        })
-      }
-
-      // 4. Batch update existing questions (order + points)
+      // 3. Batch update existing questions (order + points)，先讓出順序，新題目才不會撞到
       const existing = examQuestions.value.filter(q => q.exam_question_id)
       if (existing.length > 0) {
         await examApi.batchUpdateExamQuestions(eid, existing.map(q => ({
@@ -232,6 +222,21 @@ export const useExamStore = defineStore('exam-v2', () => {
           points: q.points
         })))
       }
+
+      // 4. Add new questions，順序已經定好，可以同時送
+      const added = await Promise.allSettled(addedQuestions.map(async ({ id }) => {
+        const current = examQuestions.value.find(eq => eq.id === id)
+        const { id: examQuestionId } = await examApi.addExamQuestion(eid, {
+          question_id: id,
+          order: current.order,
+          points: current.points ?? 1
+        }) || {}
+        // 記下已經加進去的，有題目失敗時再存一次才不會重複加
+        current.exam_question_id = examQuestionId
+        originQuestions.value.push({ ...current })
+      }))
+      const failed = added.find(({ status }) => status === 'rejected')
+      if (failed) throw failed.reason
 
       // 5. Refresh from server to get fresh exam_question_ids
       await loadExam(eid)

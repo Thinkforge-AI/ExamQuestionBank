@@ -3,50 +3,8 @@
         <!-- Main Content Panel -->
         <div class="main-panel">
             <div class="container">
-                <header v-if="isBuilding" class="build-head">
-                    <button type="button" class="back-button" aria-label="回到考卷" title="回到考卷" @click="setTab('exams')">
-                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
-                    </button>
-                    <div>
-                        <h1>自訂考卷</h1>
-                        <p>點題目加進考卷，換篩選或換頁都會保留</p>
-                    </div>
-                    <div class="types" role="group" aria-label="題型">
-                        <button v-for="type in QUESTION_TYPES" :key="type.key" type="button" :class="{ on: type.key === questionType }"
-                            :aria-pressed="type.key === questionType" @click="setQuestionType(type.key)">{{ type.label }}</button>
-                    </div>
-                </header>
-                <div v-else-if="!openedDeck" class="page-top">
+                <div v-if="!openedDeck" class="page-top">
                     <h1>{{ PAGE_TITLES[currentTab] }}</h1>
-                </div>
-
-                <!-- 自訂考卷：挑題目。KeepAlive 讓切走再回來時，勾選的題目還在 -->
-                <div :class="{ 'build-layout': isBuilding }">
-                    <KeepAlive>
-                        <QuestionList v-if="isBuilding" ref="questionListRef" mode="practice" click-to-select
-                            :show-toolbar="false"
-                            :show-header="false" :show-mode-toggle="false" :tags="tagOptions" :facets="facets"
-                            :search-results="questionsForList" :search-loading="isSearching"
-                            :total-search-count="searchTotalCount" :external-filters="searchFilters"
-                            :search-page="searchPage" :search-page-size-value="searchPageSize"
-                            @search-questions="handleQuestionListSearch" @load-tags="loadTags"
-                            @update:selected-ids="handleSelectedIdsChange">
-                            <!-- 收藏頁是用選擇題的方式練習，申論題先不給收藏 -->
-                            <template #item-actions="{ item }">
-                                <button v-if="questionType !== 'essay'" class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
-                                    :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
-                                    :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
-                                    @click="toggleBookmark(item)">
-                                    <i :class="item.is_bookmarked ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
-                                </button>
-                            </template>
-                        </QuestionList>
-                    </KeepAlive>
-                    <div v-if="isBuilding" class="build-side">
-                        <ExamDraft v-model:exam="newExam" :questions="draftQuestions" :essay="questionType === 'essay'" :creating="isCreatingExam"
-                            :error="createError" @create="createExam" @clear="clearSelection"
-                            @remove="questionListRef?.toggleCheck($event)" @add-to-existing="openAddToExamModal" />
-                    </div>
                 </div>
 
                 <!-- Quiz Mode -->
@@ -100,7 +58,7 @@
                     <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :essay-exam-ids="essayExamIds" :deck="openedDeck"
                         :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck"
                         @open-essay="(id) => router.push({ name: 'Essay', params: { id } })"
-                        @create="setTab('questions')" />
+                        @create="router.push('/exams/create')" />
                 </section>
 
                 <!-- Wrong Questions Tab -->
@@ -198,48 +156,6 @@
 
         <ToastMessage ref="toast" />
 
-        <!-- Add to Exam Dialog -->
-        <div v-if="showAddToExamModal" class="mock-exam-overlay" @click.self="closeAddToExamModal">
-            <div class="mock-exam-dialog">
-                <div class="dialog-header">
-                    <h3>加入現有考卷</h3>
-                    <button class="btn-close" @click="closeAddToExamModal" aria-label="關閉">×</button>
-                </div>
-                <div class="dialog-body">
-                    <p class="dialog-desc">選擇要加入的考卷（可多選），已選取 {{ selectedQuestionIds.length }} 題</p>
-
-                    <div v-if="loadingUserExams" class="loading-exams">
-                        <div class="spinner"></div>
-                        載入考卷中...
-                    </div>
-
-                    <div v-else-if="userExamsForAdd.length === 0" class="no-exams-warning">
-                        <p>你還沒有{{ questionType === 'essay' ? '申論題' : '選擇題' }}的自訂考卷，關掉這裡後按「建立並開始作答」就能新增一份</p>
-                    </div>
-
-                    <div v-else class="exam-select-list">
-                        <label v-for="exam in userExamsForAdd" :key="exam.id" class="exam-select-item"
-                            :class="{ selected: selectedExamIds.includes(exam.id) }">
-                            <input type="checkbox" :value="exam.id" v-model="selectedExamIds">
-                            <div class="exam-select-info">
-                                <span class="exam-select-name">{{ exam.name }}</span>
-                                <span class="exam-select-meta">{{ exam.question_count || 0 }} 題</span>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-                <div class="dialog-footer">
-                    <button class="btn btn-secondary" @click="closeAddToExamModal">取消</button>
-                    <div class="dialog-footer-right">
-                        <button class="btn btn-primary" @click="batchAddToExams"
-                            :disabled="selectedExamIds.length === 0 || isAddingToExam">
-                            <span v-if="isAddingToExam">加入中...</span>
-                            <span v-else>加入 {{ selectedExamIds.length }} 張考卷</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
     </div>
 </template>
 
@@ -251,25 +167,17 @@ import examService from '@/services/examService'
 import questionService from '@/services/questionService'
 import essayService from '@/services/essayService'
 import flashcardService from '@/services/flashcardService'
-import { useTagStore } from '@/stores/tagStore'
 import ExamBoard from '@/components/practice/ExamBoard.vue'
-import ExamDraft from '@/components/practice/ExamDraft.vue'
 import ToastMessage from '@/components/common/ToastMessage.vue'
 import QuestionList from '@/components/QuestionList.vue'
-import QuestionFilterPanel from '@/components/common/QuestionFilterPanel.vue'
-import PaginationControl from '@/components/common/PaginationControl.vue'
-import SelectionToolbar from '@/components/common/SelectionToolbar.vue'
-import Multiselect from 'vue-multiselect'
-import 'vue-multiselect/dist/vue-multiselect.min.css'
 
 const router = useRouter()
 const route = useRoute()
 const examStore = useExamStore()
-const tagStore = useTagStore()
-// 分頁寫在網址裡，預設是考卷。tab=questions 是自訂考卷的挑題畫面
+// 分頁寫在網址裡，預設是考卷
 const currentTab = computed(() => {
     const t = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
-    return ['questions', 'wrong', 'bookmarks'].includes(t) ? t : 'exams'
+    return ['wrong', 'bookmarks'].includes(t) ? t : 'exams'
 })
 // 打開的是哪個類科的卡片，寫在網址裡，上一頁才回得去
 const openedDeck = computed(() => (currentTab.value === 'exams' && String(route.query.deck || '')) || '')
@@ -277,7 +185,6 @@ const openDeck = (target) => router.push({
     path: '/practice',
     query: target ? { deck: target.deck, year: target.year || undefined } : {}
 })
-const isBuilding = computed(() => currentTab.value === 'questions')
 
 // Focus question ID from route query (used to highlight a specific question)
 const focusQuestionId = computed(() => {
@@ -289,9 +196,6 @@ const focusQuestionId = computed(() => {
 // 錯題本和收藏從頭像選單進來
 const PAGE_TITLES = { exams: '練習模式', wrong: '錯題本', bookmarks: '收藏' }
 
-const setTab = (tab) => {
-    router.push({ path: '/practice', query: tab === 'exams' ? {} : { tab } })
-}
 const toast = ref(null)
 const notify = (text, options) => toast.value?.show(text, options)
 const notifyError = (text) => notify(text, { error: true })
@@ -309,32 +213,8 @@ const loadingExams = ref(false)
 const loadingWrong = ref(false)
 const loadingBookmarks = ref(false)
 
-// QuestionList component ref
-const questionListRef = ref(null)
-
 // Focus question element ref (for scrolling into view)
 const focusedQuestionEl = ref(null)
-
-// Search state
-const searchFilters = ref({
-    subject: '',
-    difficulty: '',
-    search: '',
-    tags: [],
-    tag_mode: 'or',
-    source: 'all'
-})
-const selectedQuestionIds = ref([])
-const draftType = ref('') // 已選的題目是哪種題型，沒選就是空的
-const tagOptions = ref([])
-const facets = ref(undefined)
-const searchResults = ref([])
-const isSearching = ref(false)
-const searchPage = ref(1)
-const searchPageSize = ref(20)
-const searchTotalCount = ref(0)
-const searchHasNext = ref(false)
-const searchHasPrev = ref(false)
 
 // Quiz state
 const quizMode = ref(false)
@@ -361,13 +241,6 @@ const toggleFlag = (questionId) => {
     }
 }
 
-// Add to Exam modal state
-const showAddToExamModal = ref(false)
-const userExamsForAdd = ref([])
-const loadingUserExams = ref(false)
-const selectedExamIds = ref([])
-const isAddingToExam = ref(false)
-
 const currentQuestion = computed(() => quizQuestions.value[currentIndex.value])
 const correctAnswerLabel = computed(() => {
     return currentOptions.value.filter(o => o.is_correct).map(o => `${getLabel(o.order)}. ${o.content}`).join('、')
@@ -381,7 +254,6 @@ const withStatus = (item, questionId) => ({
     is_bookmarked: bookmarkedIds.value.has(questionId),
     is_in_flashcard: flashcardIds.value.has(questionId)
 })
-const questionsForList = computed(() => searchResults.value.map(q => withStatus(q, q.id)))
 
 // Computed: transform wrongQuestions for QuestionList component
 const wrongQuestionsForList = computed(() => wrongQuestions.value.map(wq => withStatus(wq, wq.question)))
@@ -503,350 +375,6 @@ const loadData = async () => {
         loadingExams.value = false
         loadingWrong.value = false
         loadingBookmarks.value = false
-    }
-}
-
-// Load tags for search filter
-const loadTags = async () => {
-    try {
-        const res = await tagStore.getTags()
-        let items = res.data?.results || res.data
-        if (!Array.isArray(items)) items = []
-        tagOptions.value = items.filter(t => t != null)
-    } catch (err) {
-        console.error('載入標籤失敗:', err)
-    }
-}
-
-const loadFacets = async () => {
-    try {
-        const type = questionType.value
-        const result = await questionService.getFacets(type)
-        if (type === questionType.value) facets.value = result
-    } catch (err) {
-        console.error('載入篩選選項失敗:', err)
-    }
-}
-
-// ---- Search state <-> URL ------------------------------------------------
-// The question search lives in the URL (?tab=questions&page=3&size=50&q=…),
-// so refresh, a copied link, and browser Back/Forward all reopen the same page.
-const PAGE_SIZES = [10, 20, 50, 100]
-const DEFAULT_PAGE_SIZE = 20
-const SOURCES = ['all', 'wrong', 'bookmark']
-
-const firstQuery = (value) => (Array.isArray(value) ? value[0] : value) ?? ''
-
-const parseSearchQuery = (query) => {
-    const page = parseInt(firstQuery(query.page), 10)
-    const size = parseInt(firstQuery(query.size), 10)
-    const source = firstQuery(query.source)
-    return {
-        page: Number.isInteger(page) && page > 0 ? page : 1,
-        size: PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE,
-        search: String(firstQuery(query.q)),
-        subject: String(firstQuery(query.subject)),
-        difficulty: String(firstQuery(query.difficulty)),
-        year: String(firstQuery(query.year)),
-        category: String(firstQuery(query.category)),
-        source: SOURCES.includes(source) ? source : 'all'
-    }
-}
-
-// 選擇題和申論題的作答方式、計分都不同，一份考卷只放一種。題型也寫在網址裡
-const QUESTION_TYPES = [{ key: 'multipleChoice', label: '選擇題' }, { key: 'essay', label: '申論題' }]
-const questionType = computed(() => (firstQuery(route.query.type) === 'essay' ? 'essay' : 'multipleChoice'))
-const typeQuery = (type) => ({ tab: 'questions', type: type === 'essay' ? type : undefined })
-const setQuestionType = (type) => {
-    if (type === questionType.value) return
-    if (selectedQuestionIds.value.length) {
-        const [from, to] = [questionType.value, type].map((key) => QUESTION_TYPES.find((item) => item.key === key).label)
-        notify(`一份考卷只能放一種題型。要改挑${to}，先把已選的${from}全部清除。`)
-        return
-    }
-    searchFilters.value = { ...searchFilters.value, tags: [] }
-    router.push({ path: '/practice', query: typeQuery(type) })
-}
-
-// Only non-default values are written, so a plain /practice URL stays clean.
-const buildSearchQuery = ({ page, size, search, subject, difficulty, year, category, source }) => {
-    const query = { ...route.query }
-    for (const key of ['page', 'size', 'q', 'subject', 'difficulty', 'year', 'category', 'source']) delete query[key]
-    if (page > 1) query.page = String(page)
-    if (size !== DEFAULT_PAGE_SIZE) query.size = String(size)
-    if (search) query.q = search
-    if (subject) query.subject = subject
-    if (difficulty) query.difficulty = difficulty
-    if (year) query.year = year
-    if (category) query.category = category
-    if (source && source !== 'all') query.source = source
-    return query
-}
-
-const searchStateKey = (state) => JSON.stringify(state)
-
-// Push a history entry for a meaningful change (new page, new filters).
-const navigateSearch = (state) => {
-    const query = buildSearchQuery(state)
-    const current = parseSearchQuery(route.query)
-    if (searchStateKey(current) === searchStateKey(parseSearchQuery(query))) {
-        // Same URL (e.g. pressing Search again): just refresh the results.
-        searchQuestions(state.page)
-        return
-    }
-    // 邊打字邊搜尋時不要每次都留一筆上一頁紀錄
-    const onlyKeyword = searchStateKey({ ...current, page: 1 }) === searchStateKey({ ...parseSearchQuery(query), page: 1, search: current.search })
-    router[onlyKeyword && current.search !== state.search ? 'replace' : 'push']({ path: '/practice', query })
-}
-
-// Search functions
-let searchRequestId = 0
-const searchQuestions = async (page = 1) => {
-    const requestId = ++searchRequestId
-    isSearching.value = true
-    searchPage.value = page
-
-    try {
-        const params = {
-            page: page,
-            page_size: searchPageSize.value,
-            type: questionType.value
-        }
-
-        // Add all filters
-        if (searchFilters.value.search) params.keyword = searchFilters.value.search
-        if (searchFilters.value.subject) params.subject = searchFilters.value.subject
-        if (searchFilters.value.difficulty) params.difficulty = searchFilters.value.difficulty
-        if (searchFilters.value.year) params.year = searchFilters.value.year
-        if (searchFilters.value.category) params.category = searchFilters.value.category
-        if (searchFilters.value.source && searchFilters.value.source !== 'all') {
-            params.source = searchFilters.value.source
-        }
-        if (searchFilters.value.tags && searchFilters.value.tags.length > 0) {
-            params.tags = searchFilters.value.tags.map(t => t.id).join(',')
-            params.tag_mode = searchFilters.value.tag_mode
-        }
-
-        const res = await questionService.getQuestions(params)
-        // A newer search started while this one was in flight: drop the stale result.
-        if (requestId !== searchRequestId) return
-
-        if (res.data?.results) {
-            searchResults.value = res.data.results
-            searchTotalCount.value = res.data.count || 0
-            searchHasNext.value = !!res.data.next
-            searchHasPrev.value = !!res.data.previous
-        } else {
-            searchResults.value = Array.isArray(res.data) ? res.data : []
-            searchTotalCount.value = searchResults.value.length
-            searchHasNext.value = false
-            searchHasPrev.value = false
-        }
-
-        // A stale link (e.g. ?page=40 after questions were removed): go to the last real page,
-        // which is page 1 when nothing matches.
-        const lastPage = Math.max(1, Math.ceil(searchTotalCount.value / searchPageSize.value))
-        if (page > lastPage) {
-            router.replace({ path: '/practice', query: { ...route.query, page: lastPage > 1 ? String(lastPage) : undefined } })
-            return
-        }
-    } catch (e) {
-        if (requestId !== searchRequestId) return
-        console.error('搜尋題目失敗:', e)
-        searchResults.value = []
-        searchTotalCount.value = 0
-    } finally {
-        if (requestId === searchRequestId) isSearching.value = false
-    }
-}
-
-// Handler functions for QuestionList component
-const handleQuestionListSearch = (filters, page, pageSize) => {
-    // Tags aren't in the URL yet, so keep them in local state.
-    searchFilters.value = { ...searchFilters.value, ...filters }
-    const next = {
-        page,
-        size: pageSize,
-        search: filters.search ?? searchFilters.value.search,
-        subject: filters.subject ?? searchFilters.value.subject,
-        difficulty: filters.difficulty ?? searchFilters.value.difficulty,
-        year: filters.year ?? searchFilters.value.year,
-        category: filters.category ?? searchFilters.value.category,
-        source: filters.source ?? searchFilters.value.source
-    }
-    // New filters or page size make the old page meaningless: start from page 1.
-    const current = parseSearchQuery(route.query)
-    const filtersChanged = ['search', 'subject', 'difficulty', 'year', 'category', 'source'].some((k) => (next[k] || '') !== (current[k] || ''))
-    if (filtersChanged || next.size !== current.size) next.page = 1
-    navigateSearch(next)
-}
-
-// Apply the URL to the search whenever it changes (first load, Back/Forward, links).
-let loadedSearchKey = null
-watch(
-    () => [currentTab.value, route.path, route.query],
-    () => {
-        if (route.path !== '/practice' || currentTab.value !== 'questions') return
-        const state = parseSearchQuery(route.query)
-        // 挑到一半離開再回來，題型要跟已經選的題目一樣
-        const picked = draftType.value || questionType.value
-        if (picked !== questionType.value) {
-            router.replace({ path: '/practice', query: typeQuery(picked) })
-            return
-        }
-        const key = questionType.value + searchStateKey(state)
-        if (key === loadedSearchKey) return
-        loadedSearchKey = key
-        searchFilters.value = {
-            ...searchFilters.value,
-            search: state.search,
-            subject: state.subject,
-            difficulty: state.difficulty,
-            year: state.year,
-            category: state.category,
-            source: state.source
-        }
-        searchPageSize.value = state.size
-        searchQuestions(state.page)
-    },
-    { immediate: true }
-)
-
-const handleSelectedIdsChange = (ids) => {
-    selectedQuestionIds.value = ids
-    draftType.value = ids.length ? draftType.value || questionType.value : ''
-}
-
-const clearSelection = () => questionListRef.value?.clearSelection()
-
-// 用挑好的題目建立考卷，建好直接到作答頁
-const isCreatingExam = ref(false)
-const createError = ref('')
-const today = new Date()
-const newExam = ref({ name: `自訂考卷 ${today.getMonth() + 1}/${today.getDate()}`, timeLimit: 0 })
-
-// 列表換頁後就拿不到前面勾的題目，所以看過的題目都記著
-const seenQuestions = new Map()
-watch(searchResults, (list) => list.forEach(q => seenQuestions.set(q.id, q)), { flush: 'sync' })
-const draftQuestions = computed(() => selectedQuestionIds.value.map(id => seenQuestions.get(id)).filter(Boolean))
-
-const createExam = async () => {
-    if (isCreatingExam.value) return
-    isCreatingExam.value = true
-    createError.value = ''
-    try {
-        const { data } = await examStore.createCustomExam({
-            name: newExam.value.name,
-            timeLimit: questionType.value === 'essay' ? 0 : newExam.value.timeLimit,
-            questionIds: selectedQuestionIds.value
-        })
-        viewExam(data.id)
-    } catch (e) {
-        console.error('建立考卷失敗:', e)
-        createError.value = '考卷沒有建立成功，題目都還留著，請再試一次。'
-    } finally {
-        isCreatingExam.value = false
-    }
-}
-
-// Add to Exam modal functions
-const openAddToExamModal = async () => {
-    if (selectedQuestionIds.value.length === 0) {
-        notify('請先選擇題目')
-        return
-    }
-
-    showAddToExamModal.value = true
-    loadingUserExams.value = true
-    selectedExamIds.value = []
-
-    try {
-        const [{ data }, essayIds] = await Promise.all([examService.getMyExams(), essayService.getExamIds()])
-        const essay = questionType.value === 'essay'
-        userExamsForAdd.value = data.filter(exam => exam.is_owner && (!exam.question_count || essayIds.has(exam.id) === essay))
-    } catch (e) {
-        console.error('Failed to load exams:', e)
-        userExamsForAdd.value = []
-    } finally {
-        loadingUserExams.value = false
-    }
-}
-
-const closeAddToExamModal = () => {
-    showAddToExamModal.value = false
-    selectedExamIds.value = []
-}
-
-const batchAddToExams = async () => {
-    if (selectedExamIds.value.length === 0 || selectedQuestionIds.value.length === 0) return
-
-    isAddingToExam.value = true
-
-    try {
-        // First, fetch details of each selected exam to get existing question IDs
-        const examDetailsPromises = selectedExamIds.value.map(id => examStore.getExam(id))
-        const examDetailsResponses = await Promise.all(examDetailsPromises)
-
-        // Build a map of examId -> Set of existing question IDs
-        const existingQuestionsMap = {}
-        for (const res of examDetailsResponses) {
-            const exam = res.data
-            const existingIds = new Set()
-            if (exam.exam_questions) {
-                exam.exam_questions.forEach(eq => {
-                    existingIds.add(eq.question)
-                })
-            }
-            existingQuestionsMap[exam.id] = existingIds
-        }
-
-        let totalAdded = 0
-        let totalSkipped = 0
-        let errors = []
-
-        for (const examId of selectedExamIds.value) {
-            const existingQuestions = existingQuestionsMap[examId] || new Set()
-
-            for (const questionId of selectedQuestionIds.value) {
-                // Skip if question already exists in this exam
-                if (existingQuestions.has(questionId)) {
-                    totalSkipped++
-                    continue
-                }
-
-                try {
-                    await examStore.addQuestionToExam(examId, { question: questionId })
-                    totalAdded++
-                } catch (e) {
-                    // May fail for other reasons
-                    errors.push(`題目 ${questionId} 加入考卷失敗`)
-                }
-            }
-        }
-
-        const examCount = selectedExamIds.value.length
-        const questionCount = selectedQuestionIds.value.length
-
-        if (totalAdded > 0 && totalSkipped === 0) {
-            notify(examCount > 1 ? `已把選取的題目加入 ${examCount} 份考卷` : `已加入 ${totalAdded} 題到考卷`)
-        } else if (totalAdded > 0 && totalSkipped > 0) {
-            notify(`已加入 ${totalAdded} 題，${totalSkipped} 題原本就在考卷裡`)
-        } else if (totalSkipped > 0) {
-            notify('選取的題目都已經在考卷裡')
-        } else {
-            notifyError('加入考卷失敗，請再試一次')
-        }
-
-        closeAddToExamModal()
-        clearSelection()
-
-        // Refresh exam list
-        loadData()
-    } catch (e) {
-        console.error('Batch add to exams failed:', e)
-        notifyError('加入考卷失敗，請再試一次')
-    } finally {
-        isAddingToExam.value = false
     }
 }
 
@@ -1035,14 +563,9 @@ watch([focusedQuestionEl, () => loadingWrong.value], async ([el, loading]) => {
     }
 }, { immediate: true })
 
-watch(() => isBuilding.value && questionType.value, (type) => { if (type) loadFacets() })
-
 onMounted(() => {
     loadData()
-    loadTags()
-    loadFacets()
     loadFlashcardIds()
-    // The initial question search is driven by the route watcher above.
 })
 </script>
 
@@ -1298,66 +821,6 @@ onMounted(() => {
 
 /* Bookmark Card - Amber/Gold theme */
 
-/* Mock Exam Dialog */
-.mock-exam-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(15, 23, 42, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    backdrop-filter: blur(4px);
-}
-
-.mock-exam-dialog {
-    background: var(--surface);
-    border-radius: 16px;
-    width: 90%;
-    max-width: 480px;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
-    overflow: hidden;
-}
-
-.dialog-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 20px 24px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-page);
-}
-
-.dialog-header h3 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.dialog-body {
-    padding: 24px;
-}
-
-.dialog-desc {
-    font-size: 14px;
-    color: var(--text-secondary);
-    margin: 0 0 20px;
-    line-height: 1.6;
-}
-
-.dialog-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 16px 24px;
-    background: var(--bg-page);
-    border-top: 1px solid var(--border);
-}
-
 /* 頁面標題 */
 .page-top {
     display: flex;
@@ -1375,94 +838,6 @@ onMounted(() => {
 }
 
 /* 自訂考卷 */
-.build-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
-}
-
-.build-head h1 {
-    margin: 0;
-    color: var(--text-primary);
-    font-size: 22px;
-    font-weight: 700;
-}
-
-.build-head p {
-    margin: 2px 0 0;
-    color: var(--text-secondary);
-    font-size: 14px;
-}
-
-.types {
-    display: flex;
-    gap: 4px;
-    margin-left: auto;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--surface);
-}
-
-.types button {
-    min-height: 40px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 15px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.types button:hover,
-.types button.on {
-    background: var(--primary-soft);
-    color: var(--primary-text);
-}
-
-.back-button {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-    color: var(--text-primary);
-    font-size: 18px;
-    cursor: pointer;
-}
-
-.back-button:hover {
-    background: var(--primary-soft);
-}
-
-.build-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: start;
-    gap: 20px;
-}
-
-/* 跟左邊的列表一樣高，裡面的考卷才能一直停在畫面上 */
-.build-side {
-    align-self: stretch;
-}
-
-@media (max-width: 1024px) {
-    .build-layout {
-        display: block;
-        padding-bottom: 72px;
-    }
-}
-
-/* Content Section */
 .content-section {
     background: var(--surface);
     padding: 22px;
@@ -2172,99 +1547,6 @@ onMounted(() => {
     .search-item {
         flex-wrap: nowrap;
     }
-}
-
-/* Add to Exam Modal Styles */
-.exam-select-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 300px;
-    overflow-y: auto;
-    padding: 4px;
-}
-
-.exam-select-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border: 1.5px solid var(--border);
-    border-radius: 10px;
-    cursor: pointer;
-    transition: all 0.2s;
-    background: var(--primary-soft);
-}
-
-.exam-select-item:hover {
-    border-color: var(--primary);
-    background: var(--primary-soft);
-}
-
-.exam-select-item.selected {
-    border-color: var(--primary);
-    background: var(--primary-soft, var(--primary-soft));
-}
-
-.exam-select-item input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    cursor: pointer;
-    accent-color: var(--primary);
-    flex-shrink: 0;
-}
-
-.exam-select-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    flex: 1;
-    min-width: 0;
-}
-
-.exam-select-name {
-    font-weight: 600;
-    color: var(--text-primary);
-    font-size: 14px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.exam-select-meta {
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-
-.loading-exams {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    padding: 40px;
-    color: var(--text-secondary);
-}
-
-.no-exams-warning {
-    text-align: center;
-    padding: 30px;
-    color: var(--text-secondary);
-}
-
-.no-exams-warning p {
-    margin: 0 0 16px 0;
-}
-
-.dialog-footer-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.dialog-footer-right .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
 }
 
 /* Flag button styles */

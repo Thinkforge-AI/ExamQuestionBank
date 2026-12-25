@@ -151,7 +151,7 @@ const isMCQ = computed(() => {
 })
 
 const typeLabel = computed(() => {
-    return isMCQ.value ? '選擇題' : '簡答題'
+    return isMCQ.value ? '選擇題' : '申論題'
 })
 
 const typeBadgeClass = computed(() => {

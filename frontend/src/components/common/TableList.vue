@@ -239,7 +239,8 @@ watch(displayItems, (newItems) => {
 
 const handleDragEnd = (evt) => {
     if (evt.oldIndex !== evt.newIndex) {
-        emit('reorder', { fromIndex: evt.oldIndex, toIndex: evt.newIndex })
+        const offset = isExternalPagination.value ? 0 : (internalPage.value - 1) * internalPageSize.value
+        emit('reorder', { fromIndex: offset + evt.oldIndex, toIndex: offset + evt.newIndex })
     }
 }
 
@@ -574,10 +575,6 @@ defineExpose({
     .table-row {
         padding: 10px 12px;
         gap: 6px;
-    }
-
-    .grip-cell {
-        display: none;
     }
 }
 

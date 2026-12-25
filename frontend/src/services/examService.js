@@ -517,47 +517,6 @@ const examService = {
     return { success: true }
   },
 
-  // Create custom exam from question list (table fallback: no RPC available)
-  async createCustomExam({ name, questionIds, timeLimit } = {}) {
-    const user = await requireUser()
-    const payload = {
-      name,
-      creator: user.id,
-      publish: false
-    }
-    if (Number.isFinite(Number(timeLimit))) {
-      payload.time_limit = Number(timeLimit)
-    }
-
-    const { data: exam, error: examError } = await supabase.from('exam')
-      .insert(payload)
-      .select()
-      .single()
-    if (examError) throw new Error(examError.message)
-
-    const ids = Array.isArray(questionIds) ? questionIds : []
-    const inserts = ids
-      .map((qid) => toNumber(qid))
-      .filter((qid) => qid !== null)
-      .map((qid, idx) => ({
-        exam_id: exam.id,
-        question_id: qid,
-        order: idx + 1,
-        points: 1
-      }))
-
-    if (inserts.length > 0) {
-      const { error: qError } = await supabase.from('exam_question').insert(inserts)
-      if (qError) {
-        // 題目沒放進去就不要留下一份空考卷
-        await supabase.from('exam').delete().eq('id', exam.id)
-        throw new Error(qError.message)
-      }
-    }
-
-    return { data: exam }
-  },
-
   // Get exams that include a given question (table fallback: no RPC available)
   async getExamsByQuestion(questionId) {
     const qId = toNumber(questionId)

@@ -4,17 +4,21 @@
         <header class="page-header" :class="{ 'has-changes': hasChanges }">
             <div class="header-left">
                 <span v-if="hasChanges" class="unsaved-icon">⚠</span>
-                <h1 class="page-title">{{ examInfo?.id ? "Edit Exam" : "Create New Exam" }}</h1>
+                <h1 class="page-title">{{ examInfo?.id ? '編輯考卷' : '新增考卷' }}</h1>
                 <template v-if="hasChanges">
                     <span class="unsaved-sep">·</span>
                     <span class="unsaved-detail">{{ unsavedSummary }}</span>
                 </template>
             </div>
-            <div v-if="hasChanges" class="header-right">
-                <button class="unsaved-btn-discard" @click="handleDiscard">捨棄</button>
-                <button class="unsaved-btn-save" @click="handleSave" :disabled="isSaving">
-                    {{ isSaving ? '儲存中...' : '儲存' }}
-                </button>
+            <div class="header-right">
+                <template v-if="hasChanges">
+                    <button type="button" class="head-btn" :disabled="isSaving" @click="handleDiscard">捨棄</button>
+                    <button type="button" class="head-btn" :class="{ main: !isCustom }" :disabled="isSaving" @click="handleSave()">
+                        {{ isSaving ? '儲存中…' : '儲存' }}
+                    </button>
+                </template>
+                <button v-if="isCustom && examQuestions.length" type="button" class="head-btn main" :disabled="isSaving"
+                    @click="saveAndStart">{{ hasChanges ? '儲存並作答' : '開始作答' }}</button>
             </div>
         </header>
 
@@ -26,20 +30,20 @@
                 <section class="card info-card">
                     <div class="card-header info-header">
                         <div class="info-icon"></div>
-                        <h2 class="info-title">Exam Information</h2>
+                        <h2 class="info-title">考卷資訊</h2>
                     </div>
                     <div v-if="examInfo" class="card-body form-body">
                         <div class="form-group name-group">
-                            <label>Exam Name</label>
-                            <input type="text" v-model="examInfo.name" placeholder="Enter exam name" />
+                            <label for="exam-name">名稱</label>
+                            <input id="exam-name" type="text" v-model.trim="examInfo.name" maxlength="200" />
                         </div>
                         <div class="form-group desc-group">
-                            <label>Description</label>
-                            <textarea v-model="examInfo.description" placeholder="Enter description"></textarea>
+                            <label for="exam-desc">說明</label>
+                            <textarea id="exam-desc" v-model="examInfo.description" placeholder="可以不填"></textarea>
                         </div>
-                        <div class="form-group time-group">
-                            <label>Time Limit</label>
-                            <input type="number" v-model="examInfo.time_limit" placeholder="Minutes" />
+                        <div v-if="questionType !== 'essay'" class="form-group time-group">
+                            <label for="exam-time">作答時間（分鐘，0 是不限時）</label>
+                            <input id="exam-time" type="number" min="0" v-model.number="examInfo.time_limit" />
                         </div>
                     </div>
                 </section>
@@ -47,21 +51,21 @@
                 <!-- Stats Card -->
                 <section class="card stats-card">
                     <div class="card-header stats-header">
-                        <h2 class="stats-title">Statistics</h2>
+                        <h2 class="stats-title">統計</h2>
                     </div>
                     <div class="card-body stats-body">
                         <div class="counters">
                             <div class="counter-item">
                                 <span class="count">{{ statTotalQuestions }}</span>
-                                <span class="label">Questions</span>
+                                <span class="label">題數</span>
                             </div>
-                            <div class="counter-item">
+                            <div v-if="questionType !== 'essay'" class="counter-item">
                                 <span class="count">{{ statTotalScore }}</span>
-                                <span class="label">Total Score</span>
+                                <span class="label">總分</span>
                             </div>
                         </div>
                     </div>
-                    <div class="chart-container">
+                    <div v-if="examQuestions.length && questionType !== 'essay'" class="chart-container">
                         <Pie id="statsChart" :data="questionDifficultyChartData" :options="chartOptions"></Pie>
                     </div>
                 </section>
@@ -95,6 +99,14 @@
                             搜尋題庫
                         </button>
                     </div>
+                    <!-- 選擇題和申論題的作答方式、計分都不同，一份考卷只放一種 -->
+                    <div v-if="activeTab === 'search'" class="tab-group types" role="group" aria-label="題型">
+                        <button v-for="type in QUESTION_TYPES" :key="type.key" type="button" class="tab-item"
+                            :class="{ on: type.key === questionType }" :aria-pressed="type.key === questionType"
+                            :disabled="!!examType && type.key !== examType"
+                            :title="examType && type.key !== examType ? '一份考卷只能放一種題型' : undefined"
+                            @click="pickedType = type.key">{{ type.label }}</button>
+                    </div>
                 </div>
 
                 <!-- 考卷題目 Tab -->
@@ -102,21 +114,17 @@
                     <div class="toolbar">
                         <div class="filter-row">
                             <input type="text" class="search-box" placeholder="搜尋題目..." v-model="filterContent" />
-                            <select class="filter-select" v-model="filterType">
-                                <option value="All Types">所有題型</option>
-                                <option v-for="type in QuestionTypeList" :value="type">{{ type }}</option>
-                            </select>
-                            <select class="filter-select" v-model="filterDifficulty">
+                            <select v-if="questionType !== 'essay'" class="filter-select" aria-label="難度" v-model="filterDifficulty">
                                 <option value="All Difficulty">所有難度</option>
-                                <option v-for="difficulty in QuestionDifficultyList" :value="difficulty">{{ difficulty
-                                    }}
+                                <option v-for="difficulty in QuestionDifficultyList" :key="difficulty" :value="difficulty">{{ difficultyLabel(difficulty) }}
                                 </option>
                             </select>
                         </div>
                     </div>
 
-                    <TableList :showHeader="false" :emptyText="'暫無題目'" :itemUnit="'題'" :items="filterQuestions()"
-                        :columns="tableColumns" :row-class="getRowClass" :draggable="true" :showPagination="true"
+                    <TableList :showHeader="false" emptyText="還沒有題目" emptyHint="到「搜尋題庫」挑題目加進來" :itemUnit="'題'" :items="filterQuestions()"
+                        :columns="tableColumns" :row-class="getRowClass" :draggable="!sortKey && !isFiltering"
+                        :showPagination="examQuestions.length > 20"
                         :sort-key="sortKey" :sort-order="sortOrder" @sort-change="handleSortChange"
                         @reorder="handleReorder">
                         <template #cell-content="{ item }">
@@ -126,15 +134,9 @@
                                     {{ item.subject }}</div>
                             </div>
                         </template>
-                        <template #cell-type="{ item }">
-                            <div class="col-type">
-                                <span class="badge-default">{{ item.type === 'multipleChoice' ? 'MCQ'
-                                    : 'Essay' }}</span>
-                            </div>
-                        </template>
                         <template #cell-difficulty="{ item }">
                             <div class="col-diff">
-                                <span :class="'badge-' + item.difficulty">{{ item.difficulty }}</span>
+                                <span :class="'badge-' + item.difficulty">{{ difficultyLabel(item.difficulty) }}</span>
                             </div>
                         </template>
                         <template #cell-points="{ item }">
@@ -164,18 +166,19 @@
                 <!-- 搜尋題庫 Tab -->
                 <template v-if="activeTab === 'search'">
                     <QuestionFilterPanel v-model="searchFilters" :loading="searchLoading"
-                        :total-count="searchTotalCount" :collapsible="true" :default-collapsed="false" title="篩選條件"
-                        :show-question-type-filter="false" @search="handleSearch" @reset="handleResetSearch" />
+                        :total-count="searchTotalCount" :collapsible="true" :default-collapsed="narrow" title="篩選條件"
+                        :facets="facets" :show-difficulty-filter="questionType !== 'essay'"
+                        :show-question-type-filter="false" :show-tag-filter="!isCustom" @search="handleSearch" />
 
                     <ItemList :items="searchResults" :loading="searchLoading" :show-header="false" :selectable="true"
-                        :show-select-all="true" item-unit="題" empty-text="尚無搜尋結果" empty-hint="請使用上方篩選條件搜尋題目"
+                        :show-select-all="true" item-unit="題" empty-text="找不到題目" empty-hint="換個篩選條件試試"
                         content-field="content" :show-pagination="true" :page-size="searchPageSize"
                         :current-page="searchCurrentPage" :paginationState="searchPaginationState"
                         @update:selected-ids="handleSearchSelectedIdsChange" @item-click="handleSearchItemClick"
                         @page-change="handleSearchPageChange" @size-change="handleSearchPageSizeChange">
                         <template #item-badges="{ item }">
                             <span class="badge badge-subject">{{ item.subject || '未分類' }}</span>
-                            <span class="badge" :class="'badge-' + item.difficulty">
+                            <span v-if="item.difficulty && item.type !== 'essay'" class="badge" :class="'badge-' + item.difficulty">
                                 {{ difficultyLabel(item.difficulty) }}
                             </span>
                             <span v-for="tag in (item.tags || []).slice(0, 2)" :key="tag.id" class="badge badge-tag">
@@ -275,16 +278,18 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
+import { useMediaQuery } from '@vueuse/core'
 import { Pie } from "vue-chartjs"
 import { Chart as ChartJS, Title, Tooltip, Legend, ArcElement } from 'chart.js';
 
 import { useExamStore } from '@/stores/test/exam';
 import { useQuestionStore } from '@/stores/test/question';
 import { questionApi } from '@/api/test/question';
-import { QuestionDifficultyList, QuestionTypeList } from '@/models/Question'
+import questionService from '@/services/questionService'
+import { QuestionDifficultyList } from '@/models/Question'
 
 import TableList from '@/components/common/TableList.vue'
 import ItemList from '@/components/common/ItemList.vue'
@@ -319,9 +324,6 @@ const questionDifficultyChartData = computed(() => {
     const hardCount = qs.filter(q => q.difficulty === 'hard').length;
     const insaneCount = qs.filter(q => q.difficulty === 'insane').length;
 
-    const mcqCount = qs.filter(q => q.type === 'multipleChoice').length
-    const essayCount = qs.filter(q => q.type !== 'multipleChoice').length
-
     if (!qs.length) {
         return {
             datasets: [
@@ -336,20 +338,12 @@ const questionDifficultyChartData = computed(() => {
     }
 
     return {
-        labels: ['簡單', '普通', '困難', '極難'],
+        labels: datasetLabels[0],
         datasets: [
-            // 內圈 - 難度分佈
             {
                 label: '難度分佈',
                 data: [easyCount, mediumCount, hardCount, insaneCount],
                 backgroundColor: ['#dcfce7', '#dbeafe', '#ffedd5', '#fee2e2'],
-                weight: 1,
-            },
-            // 外圈 - 題型分佈
-            {
-                label: '題型分佈',
-                data: [mcqCount, essayCount],
-                backgroundColor: ['#476996', '#94a3b8'],
                 weight: 1,
             }
         ],
@@ -357,8 +351,7 @@ const questionDifficultyChartData = computed(() => {
 });
 
 const datasetLabels = [
-    ['簡單', '普通', '困難', '極難'],
-    ['選擇題', '問答題'],
+    ['簡單', '普通', '困難', '地獄'],
 ]
 
 const chartOptions = {
@@ -420,12 +413,12 @@ const chartOptions = {
 
 // Tab - 題庫 / 搜尋
 const activeTab = ref('questions')
+const narrow = useMediaQuery('(max-width: 900px)')
 const tabBarSentinel = ref(null)
 const { isSticky: isTabBarSticky } = useSticky(tabBarSentinel)
 
 // Filters
 const filterContent = ref('');
-const filterType = ref('All Types');
 const filterDifficulty = ref('All Difficulty');
 
 // Search tab state
@@ -433,7 +426,7 @@ const searchFilters = ref({
     category: '',
     subject: '',
     difficulty: '',
-    question_type: '',
+    year: '',
     search: '',
     tags: [],
     tag_mode: 'or'
@@ -449,8 +442,32 @@ const {
 const searchSelectedIds = ref([])
 
 const difficultyLabel = (d) => {
-    const map = { easy: '簡單', normal: '普通', hard: '困難', insane: '極難' }
+    const map = { easy: '簡單', normal: '普通', hard: '困難', insane: '地獄' }
     return map[d] || d || '未知'
+}
+
+// ---- 題型 ----
+// 管理員的考卷和使用者的自訂考卷共用這一頁，自訂考卷多一個直接作答的按鈕
+const isCustom = computed(() => !route.path.startsWith('/admin'))
+const QUESTION_TYPES = [{ key: 'multipleChoice', label: '選擇題' }, { key: 'essay', label: '申論題' }]
+const pickedType = ref('multipleChoice')
+// 已經放了題目，就只能再加同一種
+const examType = computed(() => {
+    const first = examQuestions.value?.[0]
+    return first && (first.type === 'essay' ? 'essay' : 'multipleChoice')
+})
+const questionType = computed(() => examType.value || pickedType.value)
+watch(examType, (type) => { if (type) pickedType.value = type })
+
+const facets = ref(null)
+const loadFacets = async () => {
+    const type = questionType.value
+    try {
+        const result = await questionService.getFacets(type)
+        if (type === questionType.value) facets.value = result
+    } catch (err) {
+        console.error('載入篩選選項失敗:', err)
+    }
 }
 
 const handleSearch = async () => {
@@ -458,17 +475,32 @@ const handleSearch = async () => {
     questionStore.setFilters({
         subject: f.subject || null,
         difficulty: f.difficulty || null,
-        type: 'multipleChoice', // 申論題還沒有作答畫面，先不能挑進考卷
+        type: questionType.value,
+        year: f.year || null,
         keyword: f.search || null,
         category: f.category || null,
         tag_ids: f.tags?.length ? f.tags.map(t => t.id ?? t) : null,
         tag_mode: f.tag_mode || 'or',
     })
-    await questionStore.search()
+    await questionStore.goToPage(1).catch((err) => console.error('搜尋題目失敗:', err))
 }
+
+// 切到搜尋題庫就先列出題目，換題型要重選篩選；關鍵字等按下搜尋才找
+watch([activeTab, questionType], ([tab, type], [, oldType]) => {
+    if (type !== oldType) {
+        facets.value = null
+        searchFilters.value = { ...searchFilters.value, category: '', subject: '', difficulty: '', year: '' }
+    }
+    if (tab !== 'search') return
+    if (!facets.value) loadFacets()
+    handleSearch()
+})
+watch(() => {
+    const { category, subject, difficulty, year, tags, tag_mode } = searchFilters.value
+    return JSON.stringify([category, subject, difficulty, year, tags, tag_mode])
+}, () => { if (activeTab.value === 'search') handleSearch() })
 const handleSearchPageChange = (page) => questionStore.goToPage(page)
 const handleSearchPageSizeChange = (size) => questionStore.setPageSize(size)
-const handleResetSearch = () => questionStore.resetFilters()
 const handleSearchSelectedIdsChange = (ids) => { searchSelectedIds.value = ids }
 const handleSearchItemClick = (item) => { handlePreviewQuestion(item) }
 
@@ -534,9 +566,6 @@ function filterQuestions() {
     if (filterContent.value) {
         questions = questions.filter(question => question.content.toLowerCase().includes(filterContent.value.toLowerCase()));
     }
-    if (filterType.value != "All Types") {
-        questions = questions.filter(question => question.type == filterType.value);
-    }
     if (filterDifficulty.value != "All Difficulty") {
         questions = questions.filter(question => question.difficulty == filterDifficulty.value);
     }
@@ -551,6 +580,8 @@ const handleSortChange = ({ key, order }) => {
     sortKey.value = key
     sortOrder.value = order
 }
+
+const isFiltering = computed(() => !!filterContent.value || filterDifficulty.value !== 'All Difficulty')
 
 const sortedQuestions = computed(() => {
     if (!sortKey.value) return examQuestions.value
@@ -569,13 +600,14 @@ const handleReorder = (change) => {
 }
 
 // Table Columns
-const tableColumns = ref([
-    { key: 'order', label: '#', width: '2%', align: 'center', sortable: true },
-    { key: 'content', label: 'Question Content', width: '70%', sortable: true },
-    { key: 'type', label: 'Type', width: '5%', align: 'center', sortable: true },
-    { key: 'difficulty', label: 'Difficulty', width: '5%', align: 'center', sortable: true },
-    { key: 'points', label: 'Score', width: '5%', align: 'center', sortable: true },
-    { key: 'actions', label: 'Actions', width: '5%', align: 'center' }
+const tableColumns = computed(() => [
+    { key: 'order', label: '#', width: '44px', align: 'center', sortable: true },
+    { key: 'content', label: '題目', width: 'minmax(0, 1fr)', sortable: true },
+    ...(questionType.value === 'essay' ? [] : [
+        { key: 'difficulty', label: '難度', width: '64px', align: 'center', sortable: true },
+        { key: 'points', label: '分數', width: '72px', align: 'center', sortable: true }
+    ]),
+    { key: 'actions', label: '移除', width: '48px', align: 'center' }
 ]);
 
 // Stats
@@ -592,8 +624,13 @@ onMounted(async () => {
             console.log("Error fetching exam:", error);
         }
     } else {
-        examStore.initNewExam();
+        const today = new Date()
+        examStore.initNewExam(isCustom.value
+            ? { name: `自訂考卷 ${today.getMonth() + 1}/${today.getDate()}`, time_limit: 0 }
+            : { time_limit: 60 });
         await preloadQuestions(route.query.preload_questions);
+        // 空的考卷直接從挑題目開始
+        if (!examQuestions.value.length) activeTab.value = 'search'
     }
 });
 
@@ -631,21 +668,33 @@ const handleDiscard = () => {
 
 const isSaving = ref(false)
 
-const handleSave = async () => {
-    if (!hasChanges.value || isSaving.value) return
+// 有沒有存成功
+const handleSave = async ({ redirect = true } = {}) => {
+    if (isSaving.value) return false
+    if (!hasChanges.value) return true
+    if (!examInfo.value.name) {
+        alert('請先填考卷名稱')
+        return false
+    }
     isSaving.value = true
     try {
         const isNew = !route.params.id
         const eid = await examStore.saveExam()
-        if (isNew && eid) {
-            router.replace(`/admin/exams/${eid}/edit`)
+        if (isNew && eid && redirect) {
+            await router.replace(`${isCustom.value ? '' : '/admin'}/exams/${eid}/edit`)
         }
+        return true
     } catch (err) {
         console.error('Save failed:', err)
         alert('儲存失敗：' + (err.message || '未知錯誤'))
+        return false
     } finally {
         isSaving.value = false
     }
+}
+
+const saveAndStart = async () => {
+    if (await handleSave()) router.push(`/exams/${examInfo.value.id}/preview`)
 }
 
 // --- Leave Page Guard ---
@@ -662,9 +711,10 @@ onBeforeRouteLeave((to, from, next) => {
 })
 
 const saveAndLeave = async () => {
-    await handleSave()
+    const leave = resolveLeaveGuard
     showLeaveModal.value = false
-    resolveLeaveGuard?.()
+    // 沒存成功就留在這一頁；存成功後才放行，所以不能先換網址
+    leave?.(await handleSave({ redirect: false }))
 }
 
 const discardAndLeave = () => {
@@ -714,10 +764,11 @@ const getRowClass = (item) => {
 
 /* Header */
 .page-header {
-    height: 50px;
+    min-height: 56px;
     background-color: var(--surface);
     border-bottom: 1px solid var(--border);
     display: flex;
+    gap: 12px;
     position: sticky;
     top: var(--header-height);
     z-index: 100;
@@ -767,36 +818,36 @@ const getRowClass = (item) => {
     flex-shrink: 0;
 }
 
-.unsaved-btn-discard {
-    padding: 4px 10px;
-    border-radius: 4px;
-    border: 1px solid var(--warning);
-    background: transparent;
-    color: var(--warning);
-    font-size: 11px;
+.head-btn {
+    min-height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 14px;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.2s;
 }
 
-.unsaved-btn-discard:hover {
-    background: var(--warning-soft);
+.head-btn:hover:not(:disabled) {
+    background: var(--primary-soft);
 }
 
-.unsaved-btn-save {
-    padding: 4px 10px;
-    border-radius: 4px;
-    border: none;
-    background: #D97706;
-    color: white;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.2s;
+.head-btn.main {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
 }
 
-.unsaved-btn-save:hover {
-    background: #B45309;
+.head-btn.main:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+
+.head-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
 }
 
 .breadcrumb {
@@ -822,7 +873,8 @@ const getRowClass = (item) => {
 
 /* Left Panel */
 .left-panel {
-    width: 400px;
+    flex-shrink: 0;
+    width: 340px;
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -972,6 +1024,7 @@ const getRowClass = (item) => {
 /* Right Panel */
 .right-panel {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -980,12 +1033,13 @@ const getRowClass = (item) => {
 /* Sentinel */
 .sentinel {
     height: 1px;
+    margin-bottom: -17px; /* 不佔位置，左右兩邊的上緣才會對齊 */
 }
 
 /* Tab Bar */
 .tab-bar {
     position: sticky;
-    top: calc(var(--header-height) + 50px);
+    top: calc(var(--header-height) + 56px);
     z-index: 100;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -1055,6 +1109,21 @@ const getRowClass = (item) => {
 .tab-item.active .tab-badge {
     background: rgba(255, 255, 255, 0.2);
     color: white;
+}
+
+.types {
+    margin-left: auto;
+}
+
+.types .tab-item.on {
+    background: var(--primary-soft);
+    color: var(--primary-text);
+    font-weight: 600;
+}
+
+.types .tab-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 /* Toolbar */
@@ -1214,6 +1283,10 @@ const getRowClass = (item) => {
 }
 
 .q-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
     font-size: 14px;
     color: var(--text-primary);
     font-weight: 500;
@@ -1518,5 +1591,73 @@ const getRowClass = (item) => {
 .btn-sm {
     padding: 6px 14px;
     font-size: 13px;
+}
+
+@media (max-width: 900px) {
+    .page-header {
+        padding: 8px 16px;
+    }
+
+    .page-header.has-changes .page-title,
+    .unsaved-sep,
+    .unsaved-icon {
+        display: none;
+    }
+
+    .unsaved-detail {
+        white-space: normal;
+    }
+
+    .content-area {
+        flex-direction: column;
+        gap: 16px;
+        padding: 16px;
+    }
+
+    .left-panel {
+        width: 100%;
+    }
+
+    /* 手機先看題目，統計不佔位置 */
+    .stats-card,
+    .desc-group {
+        display: none;
+    }
+
+    .form-body {
+        gap: 12px;
+        padding: 16px;
+    }
+
+    :deep(.pagination-wrapper) {
+        position: static;
+    }
+
+    :deep(.page-jumper),
+    :deep(.page-size-select) {
+        display: none;
+    }
+
+    .search-box {
+        min-width: 0;
+    }
+
+    .tab-bar {
+        position: static;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .tab-group {
+        flex: 1;
+    }
+
+    .tab-item {
+        flex: 1;
+        justify-content: center;
+        min-height: 40px;
+        padding: 8px;
+        white-space: nowrap;
+    }
 }
 </style>
