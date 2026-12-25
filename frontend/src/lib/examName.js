@@ -6,7 +6,8 @@ import { COVERS } from './examCover'
 const PHOTOS = [
   { match: /領隊/, photos: [COVERS['leader-1'], COVERS['leader-3'], COVERS['leader-2']] },
   { match: /導遊/, photos: [COVERS['guide-1'], COVERS['guide-3'], COVERS['guide-2']] },
-  { match: /律師|司法官/, photos: [COVERS['law-1'], COVERS['law-2'], COVERS['law-3']] }
+  // 較早匯入的題目類科寫「各類科」，要靠科目名稱裡的「法」認出來。領隊導遊的「法規」在前面就先對到了
+  { match: /律師|司法官|法/, photos: [COVERS['law-1'], COVERS['law-2'], COVERS['law-3']] }
 ]
 
 // 年度、類科和科目都寫在考卷名稱裡，例如「114年 華語領隊人員-觀光資源概要」。

@@ -168,9 +168,10 @@ const nextBatch = computed(() => {
   const date = cards.value.map((card) => card.next_review_date).sort()[0]
   return { days: daysUntil(date), count: cards.value.filter((card) => card.next_review_date === date).length }
 })
+const photoOf = ({ question }, n) => examPhoto(`${question.category || ''} ${question.subject || ''}`, n)
 const photo = computed(() => {
-  const { category, year } = (dueCards.value[0] || cards.value[0]).question
-  return examPhoto(category || '', year || 0)
+  const card = dueCards.value[0] || cards.value[0]
+  return photoOf(card, card.question.year || 0)
 })
 
 // 一科一疊。順序不看今天要複習幾張，洗牌的時候才不會跳來跳去
@@ -181,7 +182,7 @@ const decks = computed(() => {
   return [...groups].map(([name, list]) => ({ name, cards: list, due: list.filter((card) => isDue(card)).length }))
     .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'))
     // 同類科的照片輪流用，相鄰的才不會一樣
-    .map((deck, i) => ({ ...deck, photo: examPhoto(deck.cards[0].question.category || '', i) }))
+    .map((deck, i) => ({ ...deck, photo: photoOf(deck.cards[0], i) }))
 })
 const activeDeck = ref(0)
 const frontDeck = computed(() => decks.value[activeDeck.value])
