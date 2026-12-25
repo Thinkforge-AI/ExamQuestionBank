@@ -157,8 +157,8 @@ async function saveDisplayName() {
       displayName.value = result.display_name
       successMessage.value = result.message
       
-      // Update localStorage for immediate effect in header
-      localStorage.setItem('username', result.display_name)
+      // 讓右上角的名字馬上跟著換
+      window.dispatchEvent(new CustomEvent('display-name-changed', { detail: result.display_name }))
     } else {
       nameError.value = result.error
     }

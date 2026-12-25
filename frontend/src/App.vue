@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import LoginModal from './components/LoginModal.vue'
 import NoteDrawer from './components/notes/NoteDrawer.vue'
 import ThemeToggle from './components/common/ThemeToggle.vue'
 import { supabase } from './lib/supabase'
+import userProfileService from './services/userProfileService'
 
 const router = useRouter()
 const route = useRoute()
@@ -42,6 +43,28 @@ const loginStateVersion = ref(0)
 // Store for Supabase user
 const supabaseUser = ref(null)
 
+// 使用者在「個人資料」取的名字，有設定就優先於 Google 的名字
+const displayName = ref('')
+watch(() => supabaseUser.value?.id, (id) => {
+  displayName.value = ''
+  if (!id) return
+  // 登入狀態的回呼裡直接呼叫 Supabase 會卡住，所以延後一拍
+  setTimeout(async () => {
+    try {
+      const profile = await userProfileService.getProfile(id)
+      // 等待期間可能換了帳號，或剛存了新名字
+      if (supabaseUser.value?.id === id && !displayName.value) displayName.value = profile?.display_name || ''
+    } catch {
+      // 讀不到就維持 Google 的名字
+    }
+  })
+})
+const setDisplayName = (e) => {
+  displayName.value = e.detail
+}
+onMounted(() => window.addEventListener('display-name-changed', setDisplayName))
+onUnmounted(() => window.removeEventListener('display-name-changed', setDisplayName))
+
 // 檢查是否已登入
 const isAuthenticated = computed(() => {
   loginStateVersion.value // 依賴此值來觸發重新計算
@@ -56,7 +79,7 @@ const currentUser = computed(() => {
   const user = supabaseUser.value
   return {
     id: user.id,
-    username: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
+    username: displayName.value || user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
     email: user.email,
     isAdmin: user.app_metadata?.is_admin || false,
     role: user.app_metadata?.is_admin ? 'admin' : 'user'
