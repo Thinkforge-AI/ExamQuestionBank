@@ -92,8 +92,9 @@
                 <!-- Exams Tab -->
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
-                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :deck="openedDeck"
+                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :deck="openedDeck"
                         :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck"
+                        @open-essay="(id) => router.push({ name: 'Essay', params: { id } })"
                         @create="setTab('questions')" />
                 </section>
 
@@ -243,6 +244,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useExamStore } from '@/stores/examStore'
 import examService from '@/services/examService'
 import questionService from '@/services/questionService'
+import essayService from '@/services/essayService'
 import flashcardService from '@/services/flashcardService'
 import { useTagStore } from '@/stores/tagStore'
 import ExamBoard from '@/components/practice/ExamBoard.vue'
@@ -294,6 +296,7 @@ const stats = reactive({ total_bank: 0, total_answered: 0, accuracy: 0, exam_cou
 // Data
 const practiceExams = ref([])
 const myExams = ref([]) // 自己建立或寫過的考卷，帶著成績和未寫完的進度
+const essays = ref([])
 const wrongQuestions = ref([])
 const bookmarks = ref([])
 const loadingExams = ref(false)
@@ -471,16 +474,18 @@ const loadData = async () => {
     loadingBookmarks.value = true
 
     try {
-        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes] = await Promise.all([
+        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers] = await Promise.all([
             examStore.getExamStats().catch(() => ({ data: {} })),
             examStore.getPracticeExams({ page_size: 100 }).catch(() => ({ data: [] })),
             examStore.getWrongQuestions().catch(() => ({ data: [] })),
             examStore.getBookmarks().catch(() => ({ data: [] })),
-            examService.getMyExams().catch(() => ({ data: [] }))
+            examService.getMyExams().catch(() => ({ data: [] })),
+            essayService.getPapers().catch((e) => { console.error('載入申論題失敗:', e); return [] })
         ])
         Object.assign(stats, statsRes.data || {})
         practiceExams.value = Array.isArray(examsRes.data) ? examsRes.data : examsRes.data?.results || []
         myExams.value = myExamsRes.data
+        essays.value = papers
         wrongQuestions.value = wrongRes.data || []
         bookmarks.value = bookmarkRes.data || []
     } catch (e) {

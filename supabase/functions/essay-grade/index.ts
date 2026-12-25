@@ -1,0 +1,85 @@
+// Edge Function: essay-grade
+// 替登入使用者的申論作答評分，結果存進 essay_grade
+// @ts-ignore - Deno imports
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { corsHeaders } from '../_shared/cors.ts'
+import { buildMessages, partPoints, responseFormat, toGrade } from './grading.ts'
+
+const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'
+// 帳號不能用第一個模型時（403、404），改用其他功能本來就在用的那個
+const MODELS = [
+  { model: Deno.env.get('ESSAY_GRADE_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'medium' },
+  { model: 'gpt-4o-mini' }
+]
+const DAILY_LIMIT = 20
+const MIN_LENGTH = 30
+const MAX_LENGTH = 10000
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+
+const askAI = async (messages: unknown) => {
+  let detail = ''
+  for (const options of MODELS) {
+    const response = await fetch(OPENAI_API_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...options, messages, response_format: responseFormat }),
+      signal: AbortSignal.timeout(130_000)
+    })
+    if (response.ok) return { model: options.model, content: (await response.json()).choices[0].message.content }
+    detail = `${options.model} ${response.status} ${await response.text()}`
+    if (![403, 404].includes(response.status)) break
+  }
+  throw new Error(`OpenAI: ${detail}`)
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method !== 'POST') return json({ error: '不支援的請求方式' }, 405)
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  const token = (req.headers.get('Authorization') || '').replace('Bearer ', '')
+  const { data: { user } } = await admin.auth.getUser(token)
+  if (!user) return json({ error: '請先登入' }, 401)
+
+  const body = await req.json().catch(() => ({}))
+  const answer = typeof body?.answer === 'string' ? body.answer.trim() : ''
+  if (answer.length < MIN_LENGTH) return json({ error: `至少要寫 ${MIN_LENGTH} 個字才能閱卷` }, 400)
+  if (answer.length > MAX_LENGTH) return json({ error: `作答最多 ${MAX_LENGTH} 個字` }, 400)
+
+  const { data: question } = await admin.from('question')
+    .select('id, content, subject').eq('id', Number(body.question_id) || 0).eq('type', 'essay').maybeSingle()
+  const maxScore = question ? partPoints(question.content).reduce((sum, points) => sum + points, 0) : 0
+  if (!maxScore) return json({ error: '找不到這一題，或題目沒有標配分' }, 404)
+
+  // 先佔一筆再數，同時送很多次也不會超過上限
+  const { data: row, error: insertError } = await admin.from('essay_grade')
+    .insert({ user_id: user.id, question_id: question!.id, answer, max_score: maxScore }).select('id').single()
+  if (insertError) {
+    console.error('[essay-grade] insert:', insertError.message)
+    return json({ error: '閱卷沒有完成，請再試一次' }, 500)
+  }
+  const giveUp = () => admin.from('essay_grade').delete().eq('id', row.id)
+
+  try {
+    const { count, error: countError } = await admin.from('essay_grade').select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).gte('created_at', new Date(Date.now() - 86_400_000).toISOString())
+    if (countError) throw countError
+    if (count! > DAILY_LIMIT) {
+      await giveUp()
+      return json({ error: `24 小時內最多閱卷 ${DAILY_LIMIT} 次，請晚點再試` }, 429)
+    }
+
+    const { model, content } = await askAI(buildMessages(question!, answer))
+    const { data: grade, error } = await admin.from('essay_grade')
+      .update({ ...toGrade(content, question!.content), model }).eq('id', row.id)
+      .select('id, question_id, answer, score, max_score, feedback, created_at').single()
+    if (error) throw error
+    return json(grade)
+  } catch (error) {
+    console.error('[essay-grade]', (error as Error)?.message)
+    await giveUp()
+    return json({ error: '閱卷沒有完成，請再試一次' }, 502)
+  }
+})

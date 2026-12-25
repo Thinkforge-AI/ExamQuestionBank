@@ -13,7 +13,7 @@
       <span v-else-if="openedCard?.year" class="year">{{ openedCard.year }} 年</span>
     </header>
     <ul v-if="openedCard" class="panel">
-      <li v-for="exam in openedCard.exams" :key="exam.id" @click="$emit('open', exam.id)">
+      <li v-for="exam in openedCard.exams" :key="exam.key" @click="open(exam)">
         <div class="info">
           <div class="name">{{ exam.title }}</div>
           <div class="meta">
@@ -25,7 +25,7 @@
           </div>
         </div>
         <button type="button" class="start" :class="{ main: exam.open }" :aria-label="`${exam.action}：${exam.title}`"
-          @click.stop="$emit('open', exam.id)">{{ exam.action }}</button>
+          @click.stop="open(exam)">{{ exam.action }}</button>
       </li>
     </ul>
   </section>
@@ -34,8 +34,8 @@
     <section v-if="unfinished.length">
       <h2>沒寫完</h2>
       <div class="grid">
-        <button v-for="exam in unfinished" :key="exam.id" type="button" class="card small" :class="{ photo: exam.photo }"
-          @click="$emit('open', exam.id)">
+        <button v-for="exam in unfinished" :key="exam.key" type="button" class="card small" :class="{ photo: exam.photo }"
+          @click="open(exam)">
           <CardPhoto v-if="exam.photo" :src="exam.photo" />
           <span class="badge">{{ exam.label }}</span>
           <span class="card-title">{{ exam.title }}</span>
@@ -125,11 +125,15 @@ const props = defineProps({
   exams: { type: Array, required: true },
   // 自己建立或寫過的考卷，帶著成績和沒寫完的進度
   myExams: { type: Array, default: () => [] },
+  // 申論考卷，見 lib/essay 的 groupPapers
+  essays: { type: Array, default: () => [] },
   // 打開的是哪一疊、哪一年；沒有就顯示所有卡片
   deck: { type: String, default: '' },
   year: { type: Number, default: 0 }
 })
-const emit = defineEmits(['open', 'select', 'create'])
+const emit = defineEmits(['open', 'open-essay', 'select', 'create'])
+
+const open = ({ essay, id }) => emit(essay ? 'open-essay' : 'open', id)
 
 const swipers = {}
 const shown = reactive({}) // 每一疊翻到第幾張
@@ -165,23 +169,39 @@ const parseName = (name) => {
 }
 
 const toRow = (exam) => ({
+  key: exam.id,
   id: exam.id,
   title: parseName(exam.name).title,
   meta: `${exam.question_count || 0} 題，${exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'}`,
   ...statusOf(mine.value.get(exam.id))
 })
 
+// 寫了但還沒閱卷的算沒寫完；都閱卷過的顯示 AI 給的分數
+const toEssayRow = (paper) => ({
+  key: `essay-${paper.id}`,
+  essay: true,
+  id: paper.nextId,
+  title: parseName(paper.name).title,
+  meta: `${paper.count} 題申論，${paper.points} 分`,
+  ...(paper.waiting
+    ? { open: true, action: '繼續作答', percent: percent(paper.written, paper.count), progress: `已寫 ${paper.written} / ${paper.count} 題` }
+    : paper.graded
+      ? { action: paper.graded < paper.count ? '繼續作答' : '再看一次', percent: percent(paper.score, paper.gradedPoints), progress: `AI 評 ${paper.score} / ${paper.gradedPoints} 分` }
+      : { action: '開始作答' })
+})
+
 // 一疊是一個類科，裡面一張卡片是一個年度，新的在前
 const decks = computed(() => {
   const map = new Map()
-  for (const exam of props.exams) {
-    if (exam.publish === false) continue
-    const { year, category } = parseName(exam.name)
+  const add = (name, row) => {
+    const { year, category } = parseName(name)
     if (!map.has(category)) map.set(category, new Map())
     const cards = map.get(category)
     if (!cards.has(year)) cards.set(year, [])
-    cards.get(year).push(toRow(exam))
+    cards.get(year).push(row)
   }
+  props.exams.filter((exam) => exam.publish !== false).forEach((exam) => add(exam.name, toRow(exam)))
+  props.essays.forEach((paper) => add(paper.name, toEssayRow(paper)))
   return [...map]
     .sort(([a], [b]) => (a === OTHER) - (b === OTHER) || a.localeCompare(b, 'zh-Hant'))
     .map(([title, cards]) => ({
@@ -201,7 +221,7 @@ const custom = computed(() => props.exams.filter((exam) => exam.publish === fals
 // 最近寫的排前面；照片跟它那一疊的卡片一樣
 const unfinished = computed(() => {
   const names = new Map(props.exams.map((exam) => [exam.id, exam]))
-  return props.myExams
+  const exams = props.myExams
     .filter((exam) => exam.open_attempt)
     .sort((a, b) => new Date(b.open_attempt.updated_at || 0) - new Date(a.open_attempt.updated_at || 0))
     .map((exam) => {
@@ -209,6 +229,7 @@ const unfinished = computed(() => {
       const own = publish === false
       const { year, category, title } = parseName(name)
       return {
+        key: exam.id,
         id: exam.id,
         title: own ? name : title,
         label: own ? '自訂' : [category, year && `${year} 年`].filter(Boolean).join(' '),
@@ -218,6 +239,21 @@ const unfinished = computed(() => {
         total: exam.open_attempt.question_count
       }
     })
+  const essays = props.essays.filter((paper) => paper.waiting).map((paper) => {
+    const { year, category, title } = parseName(paper.name)
+    return {
+      key: `essay-${paper.id}`,
+      essay: true,
+      id: paper.nextId,
+      title,
+      label: [category, year && `${year} 年`].filter(Boolean).join(' '),
+      photo: examPhoto(category, year),
+      mode: '申論',
+      done: paper.written,
+      total: paper.count
+    }
+  })
+  return [...exams, ...essays]
 })
 
 const opened = computed(() => decks.value.find((item) => item.title === props.deck))

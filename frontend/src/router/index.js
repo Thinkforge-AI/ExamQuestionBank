@@ -66,6 +66,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/essays/:id(\\d+)',
+      name: 'Essay',
+      component: () => import('@/views/EssayView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/subscription',
       name: 'Subscription',
       component: () => import('@/views/SubscriptionView.vue')
