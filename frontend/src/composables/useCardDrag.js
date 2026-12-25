@@ -25,7 +25,7 @@ export const useCardDrag = ({ isOver, onDrop }) => {
       if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < THRESHOLD) return
       frame = requestAnimationFrame(scroll)
     }
-    drag.value = { item: from.item, x: e.clientX, y: e.clientY, over: isOver(e.clientX, e.clientY) }
+    drag.value = { item: from.item, x: e.clientX, y: e.clientY, over: isOver(e.clientX, e.clientY, from.item) }
   }
 
   const stop = () => {

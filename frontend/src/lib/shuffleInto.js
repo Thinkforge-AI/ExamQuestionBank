@@ -50,3 +50,23 @@ export const shuffleInto = async (pile, { x, y }, { count, photo }) => {
   await Promise.all([...flights, riffle.finished.catch(() => {})])
   pile.style.zIndex = before
 }
+
+/** 從放開的地方飛回 home，邊飛邊縮小 */
+export const flyBack = async (home, { x, y }, title) => {
+  const target = home?.getBoundingClientRect()
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (still || !home?.animate || target.top > window.innerHeight || target.bottom < 0) return
+  const card = document.createElement('div')
+  card.setAttribute('aria-hidden', 'true')
+  card.textContent = title
+  card.style.cssText = 'position:fixed;left:0;top:0;width:220px;height:110px;margin:-55px 0 0 -110px;padding:14px 18px;overflow:hidden;z-index:60;border-radius:14px;font-size:14px;'
+    + 'border:1px solid var(--border-strong);background:var(--surface-raised);color:var(--text-primary);box-shadow:0 8px 20px rgba(0,0,0,.28);pointer-events:none;'
+  document.body.append(card)
+  const end = { x: target.left + target.width / 2, y: Math.min(target.top + 80, window.innerHeight - 40) }
+  await card.animate([
+    { transform: `translate(${x}px, ${y}px) rotate(-3deg)`, opacity: 1 },
+    { transform: `translate(${(x + end.x) / 2}px, ${Math.min(y, end.y) - 20}px) rotate(5deg)`, opacity: 1, offset: 0.4 },
+    { transform: `translate(${end.x}px, ${end.y}px) scale(0.5)`, opacity: 0 }
+  ], { duration: 520, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {})
+  card.remove()
+}

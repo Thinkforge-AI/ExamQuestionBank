@@ -27,19 +27,24 @@
     <template v-else>
       <template v-if="!opened">
         <div class="desk">
-          <section ref="pileEl" class="today" :class="[`left-${Math.min(2, dueCards.length - 1)}`, { photo }]" aria-label="今天的牌堆">
-            <div class="top-card">
-              <CardPhoto v-if="photo" :src="photo" />
-              <h2>{{ dueCards.length ? `今天要複習 ${dueCards.length} 張` : '今天的都複習完了' }}</h2>
-              <p>{{ dueCards.length ? `一共 ${cards.length} 張，已掌握 ${mastered} 張` : `${inDays(nextBatch.days)}有 ${nextBatch.count} 張要複習` }}</p>
-              <button v-if="dueCards.length" type="button" class="main" @click="start(shuffled(dueCards))">開始複習</button>
-              <button v-else type="button" class="main" @click="start(shuffled(cards), true)">先練習全部</button>
-            </div>
+          <section ref="pileEl" class="today" aria-label="今天的牌堆">
+            <TodayPile :cards="dueCards" :photo="!!photo" :away="away ?? (drag?.item.leaving ? drag.item.cards[0].id : null)" @grab="(e, card) => grab(e, { ...cardItem(card), leaving: true })"
+              @remove="(card, e) => removeToday(cardItem(card), pointOf(e))">
+              <template #cover>
+                <CardPhoto v-if="photo" :src="photo" />
+                <h2>{{ dueCards.length ? `今天要複習 ${dueCards.length} 張` : '今天沒有要複習的了' }}</h2>
+                <p>{{ dueCards.length ? `一共 ${cards.length} 張，已掌握 ${mastered} 張` : `${inDays(nextBatch.days)}有 ${nextBatch.count} 張要複習` }}</p>
+                <button v-if="dueCards.length" type="button" class="main" @click.stop="start(shuffled(dueCards))">開始複習</button>
+                <button v-else type="button" class="main" @click.stop="start(shuffled(cards), true)">先練習全部</button>
+              </template>
+            </TodayPile>
           </section>
           <!-- 只有滑鼠能拖，觸控裝置不顯示，改用卡片上的按鈕 -->
           <div ref="dropEl" class="drop" :class="{ ready: drag, over: drag?.over }" aria-hidden="true">
-            <i class="bi bi-shuffle"></i>
-            <p>{{ drag?.over ? '放開就洗進今天的牌堆' : '把下面的卡片拖到這裡，今天一起複習' }}</p>
+            <i class="bi" :class="drag?.item.leaving ? 'bi-box-arrow-right' : 'bi-shuffle'"></i>
+            <p v-if="drag?.item.leaving">{{ drag.over ? '放開就移出今天' : '拖到這裡，今天就不複習這題' }}</p>
+            <p v-else-if="drag">{{ drag.over ? '放開就洗進今天的牌堆' : '拖到這裡，今天一起複習' }}</p>
+            <p v-else>把下面的卡片拖過來，洗進今天的牌堆<br>把左邊的題目拖過來，移出今天</p>
           </div>
         </div>
 
@@ -48,7 +53,7 @@
             <h2>我的卡片</h2>
             <RouterLink class="text" :to="{ query: { subject: ALL } }">看全部 {{ cards.length }} 張</RouterLink>
           </header>
-          <div class="mine">
+          <div ref="mineEl" class="mine">
             <SubjectStack v-model:active="activeDeck" :decks="decks" @grab="(e, deck) => grab(e, deckItem(deck))"
               @add="(deck, e) => addToday(deckItem(deck), pointOf(e))" @open="openDeck" @practice="(deck) => start(deck.cards, true)" />
             <SubjectCards v-if="frontDeck" :deck="frontDeck" @grab="(e, card) => grab(e, cardItem(card))"
@@ -124,11 +129,13 @@ import CardRow from '@/components/flashcard/CardRow.vue'
 import FlashcardSession from '@/components/flashcard/FlashcardSession.vue'
 import SubjectCards from '@/components/flashcard/SubjectCards.vue'
 import SubjectStack from '@/components/flashcard/SubjectStack.vue'
+import TodayPile from '@/components/flashcard/TodayPile.vue'
 import { useCardDrag } from '@/composables/useCardDrag'
 import flashcardService from '@/services/flashcardService'
 import { examPhoto } from '@/lib/examName'
 import { daysUntil, inDays, isDue, shuffled, STATUSES, statusOf, today } from '@/lib/flashcards'
-import { shuffleInto } from '@/lib/shuffleInto'
+import { dateAfterRemoval, rememberDates } from '@/lib/movedCards'
+import { flyBack, shuffleInto } from '@/lib/shuffleInto'
 
 const PAGE = 20
 const ALL = '全部卡片'
@@ -156,9 +163,9 @@ onMounted(load)
 
 const dueCards = computed(() => cards.value.filter((card) => isDue(card)))
 const mastered = computed(() => cards.value.filter((card) => statusOf(card) === 'mastered').length)
-// 今天沒有要複習的時候，告訴他下一次是什麼時候。卡片已經照日期排好
+// 今天沒有要複習的時候，告訴他下一次是什麼時候
 const nextBatch = computed(() => {
-  const date = cards.value[0].next_review_date
+  const date = cards.value.map((card) => card.next_review_date).sort()[0]
   return { days: daysUntil(date), count: cards.value.filter((card) => card.next_review_date === date).length }
 })
 const photo = computed(() => {
@@ -249,6 +256,7 @@ const exit = () => {
 // 把卡片洗進今天的牌堆：下次複習改成今天，明天再來也還在
 const pileEl = ref(null)
 const dropEl = ref(null)
+const mineEl = ref(null)
 const notice = ref(null)
 let noticeTimer = 0
 const notify = (text, undo) => {
@@ -281,13 +289,31 @@ const addToday = async ({ cards: list, photo: image }, point) => {
       shuffleInto(pileEl.value, point, { count: added.length, photo: image })
     ])
     setDates(new Map(added.map(({ id }) => [id, today()])))
-    notify(`${added.length} 張洗進今天的牌堆`, () => undoAdd(old))
+    rememberDates(old)
+    notify(`${added.length} 張洗進今天的牌堆`, () => restore(old))
   } catch (e) {
     console.error('加進今天失敗:', e)
     notify('沒有加進去，請再試一次')
   }
 }
-const undoAdd = async (old) => {
+// 只移出今天的牌堆，卡片和進度都還在
+const away = ref(null)
+const removeToday = async ({ cards: [card] }, point) => {
+  if (away.value) return
+  away.value = card.id
+  const date = dateAfterRemoval(card.id)
+  try {
+    await Promise.all([flashcardService.reschedule([card.id], date), flyBack(mineEl.value, point, card.question.content)])
+    setDates(new Map([[card.id, date]]))
+    notify(`移出今天，${inDays(daysUntil(date))}再複習`, () => restore(new Map([[card.id, card.next_review_date]])))
+  } catch (e) {
+    console.error('移出今天失敗:', e)
+    notify('沒有移出，請再試一次')
+  } finally {
+    away.value = null
+  }
+}
+const restore = async (old) => {
   notice.value = null
   const byDate = new Map([...new Set(old.values())].map((date) => [date, [...old.keys()].filter((id) => old.get(id) === date)]))
   try {
@@ -295,16 +321,16 @@ const undoAdd = async (old) => {
     setDates(old)
   } catch (e) {
     console.error('復原失敗:', e)
-    notify('沒有復原，請再試一次', () => undoAdd(old))
+    notify('沒有復原，請再試一次', () => restore(old))
   }
 }
 
-// 牌堆本身也收，不用瞄準右邊那一格
-const isOver = (x, y) => [dropEl.value, pileEl.value].some((el) => {
-  const box = el?.getBoundingClientRect()
+// 洗進來時牌堆本身也收，不用瞄準右邊那一格
+const isOver = (x, y, item) => [dropEl.value, !item.leaving && pileEl.value].some((el) => {
+  const box = el && el.getBoundingClientRect()
   return box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
 })
-const { drag, start: grab } = useCardDrag({ isOver, onDrop: addToday })
+const { drag, start: grab } = useCardDrag({ isOver, onDrop: (item, point) => (item.leaving ? removeToday : addToday)(item, point) })
 
 const deleting = ref(null)
 const deleteError = ref('')
@@ -341,6 +367,7 @@ const remove = async () => {
   max-width: 1200px;
   margin: 0 auto;
   padding: 28px 20px 80px;
+  overflow-x: clip; /* 手機上，牌堆兩側露出來的卡片會超出畫面 */
   color: var(--text-primary);
 }
 
@@ -459,10 +486,11 @@ button:disabled {
 }
 
 .desk {
-  margin-bottom: 52px;
+  margin-bottom: 32px;
 }
 
 .drop {
+  height: 240px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -481,6 +509,8 @@ button:disabled {
 
 .drop p {
   margin: 0;
+  line-height: 1.8;
+  text-align: center;
 }
 
 .drop.ready {
@@ -554,84 +584,17 @@ a.text:hover {
   text-decoration: underline;
 }
 
-/* 今天的一疊：和考卷頁的卡片同一種樣子，後面露出幾張代表還有幾張 */
+/* 牌堆和下面的翻頁鈕，右邊的虛線區只跟牌堆一樣高 */
 .today {
-  position: relative;
-  display: flex;
+  min-width: 0;
 }
 
-.today::before,
-.today::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--surface);
-  content: '';
-}
-
-.today.photo::before,
-.today.photo::after {
-  border-color: transparent;
-  background: #33475f;
-}
-
-.today::before {
-  inset: 0 36px;
-  transform: translateY(20px);
-}
-
-.today.photo::before {
-  background: #4b6078;
-}
-
-.today::after {
-  inset: 0 18px;
-  transform: translateY(10px);
-}
-
-.left--1::before,
-.left--1::after,
-.left-0::before,
-.left-0::after,
-.left-1::before {
-  display: none;
-}
-
-.top-card {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  min-height: 230px;
-  overflow: hidden;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow-elegant);
-}
-
-.photo .top-card {
-  border-color: transparent;
-  background: #1d2a3a;
-  color: #fff;
-}
-
-.top-card > * {
-  position: relative;
-  z-index: 1;
-}
-
-.top-card h2 {
+.today h2 {
   font-size: 28px;
 }
 
-.top-card p {
-  margin: 6px 0 20px;
+.today p {
+  margin: 6px 0 18px;
   font-size: 16px;
 }
 
@@ -650,12 +613,12 @@ a.text:hover {
   background: var(--primary-hover);
 }
 
-.photo .main {
+.today :deep(.photo) .main {
   background: #fff;
   color: #19212d;
 }
 
-.photo .main:hover {
+.today :deep(.photo) .main:hover {
   background: #e4e9f0;
 }
 
@@ -819,12 +782,7 @@ li.picked {
     padding: 20px 16px 64px;
   }
 
-  .top-card {
-    min-height: 210px;
-    padding: 22px;
-  }
-
-  .top-card h2 {
+  .today h2 {
     font-size: 24px;
   }
 
