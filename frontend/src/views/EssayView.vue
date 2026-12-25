@@ -26,6 +26,7 @@
 
       <!-- 電腦上題目一直在左邊；手機放不下，題目也變成一個分頁 -->
       <div class="columns">
+        <h2 v-if="!narrow" class="question-title">題目</h2>
         <div ref="tabsRef" class="tabs" role="tablist" aria-label="內容">
           <button v-for="tab in tabs" :id="`tab-${tab.key}`" :key="tab.key" type="button" role="tab"
             :aria-selected="view === tab.key" aria-controls="essay-panel" :class="{ on: view === tab.key }"
@@ -360,6 +361,8 @@ nav a.on {
 }
 
 .columns {
+  /* 左右兩塊一樣高，剛好放滿畫面 */
+  --pane: max(440px, calc(100vh - var(--header-height, 64px) - 176px));
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
@@ -367,16 +370,29 @@ nav a.on {
   gap: 12px 24px;
 }
 
-.tabs {
+.tabs,
+.question-title {
   position: sticky;
   z-index: 1;
   top: var(--header-height, 64px);
   display: flex;
-  grid-area: 1 / 2;
-  gap: 4px;
+  align-items: center;
+  min-height: 60px;
   margin: -8px 0;
   padding: 8px 0;
   background: var(--bg-page);
+}
+
+.tabs {
+  grid-area: 1 / 2;
+  gap: 4px;
+}
+
+.question-title {
+  grid-area: 1 / 1;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .tabs button {
@@ -402,6 +418,11 @@ nav a.on {
   min-width: 0;
 }
 
+.panel > :deep(section),
+.panel > .empty {
+  min-height: var(--pane);
+}
+
 .empty {
   margin: 0;
   padding: 72px 24px;
@@ -414,11 +435,11 @@ nav a.on {
 }
 
 .question {
-  grid-area: 1 / 1 / 3 / 2;
+  grid-area: 2 / 1;
   position: sticky;
-  top: calc(var(--header-height, 64px) + 16px);
+  top: calc(var(--header-height, 64px) + 64px);
   overflow-y: auto;
-  max-height: calc(100vh - var(--header-height, 64px) - 32px);
+  height: var(--pane);
   padding: 24px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -453,6 +474,9 @@ details .body {
 }
 
 .paper {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--pane);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -466,7 +490,7 @@ details .body {
 textarea {
   display: block;
   width: 100%;
-  height: max(360px, calc(100vh - 340px));
+  flex: 1;
   padding: 24px;
   border: 0;
   outline: 0;
@@ -475,7 +499,7 @@ textarea {
   font: inherit;
   font-size: 17px;
   line-height: 1.9;
-  resize: vertical;
+  resize: none;
 }
 
 textarea::placeholder {
@@ -554,6 +578,7 @@ textarea::placeholder {
   }
 
   .columns {
+    --pane: 60vh;
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -569,12 +594,11 @@ textarea::placeholder {
 
   .question {
     position: static;
-    max-height: none;
+    height: auto;
     padding: 18px;
   }
 
   textarea {
-    height: 55vh;
     padding: 18px;
   }
 }
