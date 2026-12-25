@@ -45,6 +45,8 @@ jobs:
           # 從 GitHub Secrets 讀取環境變數
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # 用戶端 ID 會出現在網頁裡，本來就是公開的
+          VITE_GOOGLE_CLIENT_ID: 1072175086978-m9b7m74tg73eldkki62sjtcbulstd8oq.apps.googleusercontent.com
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

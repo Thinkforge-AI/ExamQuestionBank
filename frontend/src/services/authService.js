@@ -24,6 +24,14 @@ const authService = {
   },
 
   /**
+   * 用 Google 官方按鈕拿到的憑證登入，不經過轉址
+   */
+  async loginWithGoogleToken({ token, nonce }) {
+    const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })
+    if (error) throw new Error(error.message)
+  },
+
+  /**
    * Logout
    */
   async logout() {
