@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>隱私權政策 - ExamPrep</title>
     <meta name="description" content="ExamPrep 收集哪些資料、怎麼使用、會交給誰，以及怎麼刪除。">
+    <!-- email_off 讓 Cloudflare 不要把信箱換成要執行程式才看得到的樣子 -->
     <!-- 獨立的靜態頁：不用執行程式也讀得到，GitHub Pages 會直接回 200。主題判斷和 index.html 一樣 -->
     <script>
         (function () {
@@ -63,7 +64,7 @@
             <li><strong>Supabase：</strong>存放帳號和你建立的內容。</li>
             <li><strong>Google：</strong>處理登入。</li>
             <li><strong>OpenAI：</strong>你使用 AI 閱卷或申論解析時，會收到題目和你的作答；筆記內容也可能送去建立搜尋索引。我們不會把你的姓名、電子郵件或其他 Google 帳號資料送給 OpenAI。</li>
-            <li><strong>GitHub Pages：</strong>提供網頁，會處理你的 IP 位址等連線資料。</li>
+            <li><strong>GitHub Pages 和 Cloudflare：</strong>提供和傳送網頁，會處理你的 IP 位址等連線資料。</li>
         </ul>
         <p>網站管理員為了維護網站，看得到帳號的名稱、電子郵件和網站上的資料。除了上面這些情況和法律要求以外，我們不會把你的資料交給別人。</p>
 
@@ -78,14 +79,14 @@
         <p>內容有修改時會更新這一頁和上方的日期。</p>
 
         <h2>聯絡我們</h2>
-        <p><a href="mailto:researchlaw365@gmail.com">researchlaw365@gmail.com</a></p>
+        <p><!--email_off--><a href="mailto:researchlaw365@gmail.com">researchlaw365@gmail.com</a><!--/email_off--></p>
 
         <section class="english" lang="en">
             <h2>Summary in English</h2>
             <p>ExamPrep is an online exam practice site. When you sign in with Google we receive your name, email address, profile picture URL and Google account ID. We use them only to sign you in, identify your account and show your name. We do not access Gmail, Drive, Contacts or any other Google service.</p>
-            <p>We also store what you create on the site, such as answers, scores, essays, custom exams, flashcards and notes. Supabase hosts this data. When you use AI grading or essay analysis, the question and your answer are sent to OpenAI, and note text may be sent to build a search index. Your Google account data is never sent to OpenAI. GitHub Pages serves the site. Site administrators can see account names, email addresses and site data in order to run the site.</p>
+            <p>We also store what you create on the site, such as answers, scores, essays, custom exams, flashcards and notes. Supabase hosts this data. When you use AI grading or essay analysis, the question and your answer are sent to OpenAI, and note text may be sent to build a search index. Your Google account data is never sent to OpenAI. GitHub Pages and Cloudflare serve the site and process connection data such as your IP address. Site administrators can see account names, email addresses and site data in order to run the site.</p>
             <p>We do not sell your data or use it for advertising. ExamPrep's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
-            <p>Data is kept until you delete it or your account. To delete your account and all of its data, email us from the address you sign in with: <a href="mailto:researchlaw365@gmail.com">researchlaw365@gmail.com</a>.</p>
+            <p>Data is kept until you delete it or your account. To delete your account and all of its data, email us from the address you sign in with: <!--email_off--><a href="mailto:researchlaw365@gmail.com">researchlaw365@gmail.com</a><!--/email_off-->.</p>
         </section>
     </main>
 </body>
