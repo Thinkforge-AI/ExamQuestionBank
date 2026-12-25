@@ -1,859 +1,615 @@
 <template>
-  <div class="flashcard-view">
-    <div class="container">
-      <!-- Review Mode -->
-      <div v-if="reviewMode" class="review-mode">
-        <!-- Simple Review Header -->
-        <div class="review-header" data-testid="review-header">
-          <div class="progress-info">
-            <span class="progress-text" data-testid="progress-text">{{ swiperActiveIndex + 1 }} / {{ reviewCards.length
-            }}</span>
-            <div class="progress-bar" data-testid="progress-bar">
-              <div class="progress-fill" data-testid="progress-fill" :style="{ width: progressWidth + '%' }"></div>
-            </div>
-          </div>
-          <button class="btn-exit" data-testid="exit-button" @click="exitReview">
-            <i class="bi bi-x-lg"></i>
-            <span>結束</span>
-          </button>
-        </div>
+  <FlashcardSession v-if="session" :key="session.key" :cards="session.cards" :practice="session.practice" @exit="exit"
+    @practice="(list) => start(list, true)" />
 
-        <!-- Error message in review mode -->
-        <div v-if="errorMessage" class="alert error review-alert" data-testid="review-error-alert">
-          <span class="alert-message">{{ errorMessage }}</span>
-          <div class="alert-actions">
-            <button v-if="errorRetryAction" class="btn-retry" @click="retryLastAction"
-              data-testid="review-retry-button">
-              <i class="bi bi-arrow-clockwise"></i> 重試
-            </button>
-            <button class="btn-dismiss" @click="dismissError" data-testid="review-dismiss-button">
-              <i class="bi bi-x"></i>
-            </button>
-          </div>
-        </div>
+  <div v-else class="page">
+    <h1>快閃卡</h1>
 
-        <!-- Swiper with Cards Effect for all flashcards -->
-        <div class="flashcard-swiper-container">
-          <Swiper v-if="reviewCards.length > 0" :modules="swiperModules" :effect="'cards'" :grabCursor="isPracticeMode"
-            :cardsEffect="{
-              perSlideOffset: 8,
-              perSlideRotate: 2,
-              rotate: true,
-              slideShadows: false,
-            }" :allowTouchMove="isPracticeMode" :virtual="{
-              enabled: true,
-              addSlidesAfter: 2,
-              addSlidesBefore: 2,
-            }" :preloadImages="false" class="flashcard-swiper" @swiper="onSwiperInit" @slideChange="onSlideChange">
-            <SwiperSlide v-for="(card, index) in reviewCards" :key="card.id" :virtualIndex="index">
-              <FlashcardDisplay :ref="el => setCardRef(el, index)" :card="card" :options="cardOptions[card.id] || []"
-                @flip="handleCardFlip(index)" />
-            </SwiperSlide>
-          </Swiper>
-        </div>
+    <p v-if="loading" class="note" role="status">載入中…</p>
+    <div v-else-if="failed" class="note">
+      <p>快閃卡載入失敗。</p>
+      <button type="button" class="outline" @click="load">再試一次</button>
+    </div>
 
-        <RatingPanel :visible="isCardFlipped && swiperActiveIndex < reviewCards.length" :disabled="isRating"
-          :current-interval="currentCard?.interval || 1" :practice-mode="isPracticeMode" @rate="rateCard" />
-      </div>
-
-      <!-- Dashboard Mode -->
-      <div v-else class="dashboard-mode">
-        <header class="page-header">
-          <h2><i class="bi bi-collection me-2"></i>快閃卡複習</h2>
-        </header>
-
-        <div v-if="errorMessage" class="alert error" data-testid="error-alert">
-          <span class="alert-message">{{ errorMessage }}</span>
-          <div class="alert-actions">
-            <button v-if="errorRetryAction" class="btn-retry" @click="retryLastAction" data-testid="retry-button">
-              <i class="bi bi-arrow-clockwise"></i> 重試
-            </button>
-            <button class="btn-dismiss" @click="dismissError" data-testid="dismiss-button">
-              <i class="bi bi-x"></i>
-            </button>
-          </div>
-        </div>
-        <div v-if="successMessage" class="alert success" data-testid="success-alert">{{ successMessage }}</div>
-
-        <StatsGrid :stats="stats" :loading="isStatsLoading" @start-review="startReview" />
-
-        <CardList ref="cardListRef" :cards="paginatedFlashcards" :loading="isListLoading" :status-filter="statusFilter"
-          :selected-ids="selectedFlashcardIds" @delete="handleDelete" @filter-change="handleFilterChange"
-          @selection-change="handleSelectionChange" />
-
-        <!-- Selection Toolbar (Sticky) -->
-        <SelectionToolbar :selected-count="selectedFlashcardCount" item-unit="張快閃卡" @clear="clearSelection">
-          <div class="toolbar-divider"></div>
-
-          <button class="toolbar-btn toolbar-btn-info" @click="startPracticeSelected" title="練習選取項目">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
-            </svg>
-            <span>練習選取</span>
-          </button>
-
-          <button class="toolbar-btn toolbar-btn-danger" @click="deleteSelectedFlashcards"
-            :disabled="isDeletingSelected" title="批量刪除">
-            <div v-if="isDeletingSelected" class="toolbar-spinner"></div>
-            <svg v-else xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-            <span>{{ isDeletingSelected ? '刪除中...' : '刪除' }}</span>
-          </button>
-        </SelectionToolbar>
-
-        <!-- Pagination -->
-        <PaginationControl v-if="!isListLoading && allFlashcards.length > 0" :pagination-state="paginationState"
-          :current-page="currentPage" :page-size="pageSize" :is-loading="isListLoading" @page-change="handlePageChange"
-          @size-change="handleSizeChange" class="mt-4" />
+    <div v-else-if="!cards.length" class="empty">
+      <h2>還沒有快閃卡</h2>
+      <p>在錯題本或收藏裡，按題目旁邊的卡片圖示就能加進來。模擬考交卷後，也能把答錯的題目一次做成快閃卡。</p>
+      <div class="links">
+        <RouterLink class="outline" to="/practice?tab=wrong">打開錯題本</RouterLink>
+        <RouterLink class="outline" to="/practice?tab=bookmarks">打開收藏</RouterLink>
       </div>
     </div>
+
+    <template v-else>
+      <!-- 今天的一疊 -->
+      <section class="today" :class="[`left-${Math.min(2, dueCards.length - 1)}`, { photo }]">
+        <div class="top-card">
+          <CardPhoto v-if="photo" :src="photo" />
+          <h2>{{ dueCards.length ? `今天要複習 ${dueCards.length} 張` : '今天的都複習完了' }}</h2>
+          <p>{{ dueCards.length ? `一共 ${cards.length} 張，已掌握 ${counts.mastered} 張` : `${inDays(nextBatch.days)}有 ${nextBatch.count} 張要複習` }}</p>
+          <button v-if="dueCards.length" type="button" class="main" @click="start(dueCards)">開始複習</button>
+          <button v-else type="button" class="main" @click="start(cards, true)">先練習全部</button>
+        </div>
+      </section>
+
+      <section>
+        <header class="list-head">
+          <h2>我的卡片</h2>
+          <button type="button" class="text" @click="toggleSelecting">{{ selecting ? '完成' : '選取' }}</button>
+          <button v-if="!selecting" type="button" class="outline" :disabled="!shown.length" @click="start(shown, true)">練習這 {{ shown.length }} 張</button>
+        </header>
+
+        <div class="filters">
+          <div class="statuses" role="group" aria-label="狀態">
+            <button v-for="option in statusOptions" :key="option.key" type="button" :class="{ on: status === option.key }"
+              :aria-pressed="status === option.key" @click="setStatus(option.key)">{{ option.label }} {{ option.count }}</button>
+          </div>
+          <select v-if="subjects.length > 1" v-model="subject" aria-label="科目" @change="resetList">
+            <option value="">全部科目</option>
+            <option v-for="name in subjects" :key="name">{{ name }}</option>
+          </select>
+        </div>
+
+        <p v-if="!shown.length" class="note">沒有符合的卡片。</p>
+        <ul v-else class="list">
+          <li v-for="(card, i) in shown.slice(0, limit)" :key="card.id" :class="{ picked: selected.has(card.id) }">
+            <label v-if="selecting" class="row">
+              <input type="checkbox" :checked="selected.has(card.id)" @change="toggle(card.id)">
+              <CardRow :card="card" />
+            </label>
+            <template v-else>
+              <button type="button" class="row" @click="start([...shown.slice(i), ...shown.slice(0, i)], true)"><CardRow :card="card" /></button>
+              <button type="button" class="remove" aria-label="刪除這張" title="刪除" @click="askDelete([card.id])">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+              </button>
+            </template>
+          </li>
+        </ul>
+        <button v-if="shown.length > limit" type="button" class="outline more" @click="limit += PAGE">再看 {{ Math.min(PAGE, shown.length - limit) }} 張</button>
+      </section>
+
+      <div v-if="selecting" class="selection">
+        <span role="status">已選 {{ selected.size }} 張</span>
+        <button type="button" class="text" @click="toggleAll">{{ allSelected ? '全部不選' : '全選' }}</button>
+        <button type="button" class="outline" :disabled="!selected.size" @click="start(selectedCards, true)">練習</button>
+        <button type="button" class="outline danger" :disabled="!selected.size" @click="askDelete([...selected])">刪除</button>
+      </div>
+    </template>
+
+    <AppDialog v-if="deleting" :title="deleting.length > 1 ? `刪除 ${deleting.length} 張快閃卡？` : '刪除這張快閃卡？'" :error="deleteError"
+      alert @close="closeDelete">
+      <p>複習進度會一起刪掉，不能復原。題目本身還留在題庫。</p>
+      <template #actions>
+        <button type="button" @click="closeDelete">取消</button>
+        <button type="button" class="danger" :disabled="busy" @click="remove">{{ busy ? '刪除中…' : '刪除' }}</button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { Swiper, SwiperSlide } from 'swiper/vue'
-import { EffectCards, Virtual } from 'swiper/modules'
+import { computed, onMounted, ref } from 'vue'
+import AppDialog from '@/components/common/AppDialog.vue'
+import CardPhoto from '@/components/common/CardPhoto.vue'
+import CardRow from '@/components/flashcard/CardRow.vue'
+import FlashcardSession from '@/components/flashcard/FlashcardSession.vue'
 import flashcardService from '@/services/flashcardService'
-import questionService from '@/services/questionService'
-import { StatsGrid, CardList, FlashcardDisplay, RatingPanel } from '@/components/flashcard'
-import SelectionToolbar from '@/components/common/SelectionToolbar.vue'
-import PaginationControl from '@/components/common/PaginationControl.vue'
+import { examPhoto } from '@/lib/examName'
+import { daysUntil, inDays, isDue, STATUSES, statusOf } from '@/lib/flashcards'
 
-// Import Swiper styles
-import 'swiper/css'
-import 'swiper/css/effect-cards'
+const PAGE = 20
 
-// Component refs
-const cardListRef = ref(null)
-const cardRefs = ref([])
-const swiperInstance = ref(null)
+const cards = ref([])
+const loading = ref(true)
+const failed = ref(false)
 
-// Swiper modules
-const swiperModules = [EffectCards, Virtual]
+const load = async () => {
+  failed.value = false
+  try {
+    cards.value = await flashcardService.getCards()
+  } catch (e) {
+    console.error('載入快閃卡失敗:', e)
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
 
-// State
-const stats = ref({ total_cards: 0, due_cards: 0, completion_percent: 0, review_streak: 0 })
-const dueFlashcards = ref([])
-const statusFilter = ref('all')
-const isListLoading = ref(false)
-
-// Pagination state (client-side)
-const currentPage = ref(1)
-const pageSize = ref(20)
-const allFlashcards = ref([])
-
-// Computed: paginated flashcards for display
-const paginatedFlashcards = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  return allFlashcards.value.slice(start, end)
+const dueCards = computed(() => cards.value.filter((card) => isDue(card)))
+const counts = computed(() => Object.fromEntries(
+  STATUSES.map(({ key }) => [key, cards.value.filter((card) => statusOf(card) === key).length])
+))
+// 今天沒有要複習的時候，告訴他下一次是什麼時候。卡片已經照日期排好
+const nextBatch = computed(() => {
+  const date = cards.value[0].next_review_date
+  return { days: daysUntil(date), count: cards.value.filter((card) => card.next_review_date === date).length }
+})
+const photo = computed(() => {
+  const { category, year } = (dueCards.value[0] || cards.value[0]).question
+  return examPhoto(category || '', year || 0)
 })
 
-// Computed: pagination state for the control
-const paginationState = computed(() => {
-  const total = allFlashcards.value.length
-  return {
-    hasNext: currentPage.value * pageSize.value < total,
-    hasPrev: currentPage.value > 1,
-    totalPages: Math.ceil(total / pageSize.value) || 1,
-    totalCount: total
-  }
-})
-
-const isStatsLoading = ref(false)
-const errorMessage = ref('')
-const successMessage = ref('')
-
-// Selection state
-const selectedFlashcardIds = ref([])
-const isDeletingSelected = ref(false)
-
-// Error handling state
-const errorRetryAction = ref(null)
-const errorDismissTimer = ref(null)
-
-// Review mode state
-const reviewMode = ref(false)
-const reviewCards = ref([])
-const swiperActiveIndex = ref(0)
-const isCardFlipped = ref(false)
-const isRating = ref(false)
-const isPracticeMode = ref(false)
-const cardOptions = ref({}) // Store options for each card by card.id
-
-const currentCard = computed(() => reviewCards.value[swiperActiveIndex.value])
-const selectedFlashcardCount = computed(() => selectedFlashcardIds.value.length)
-const progressWidth = computed(() => {
-  if (reviewCards.value.length === 0) return 0
-  return ((swiperActiveIndex.value + 1) / reviewCards.value.length) * 100
-})
-
-// Set card ref
-const setCardRef = (el, index) => {
-  if (el) {
-    cardRefs.value[index] = el
-  }
+const status = ref('all')
+const subject = ref('')
+const limit = ref(PAGE)
+const statusOptions = computed(() => [
+  { key: 'all', label: '全部', count: cards.value.length },
+  ...STATUSES.map((option) => ({ ...option, count: counts.value[option.key] }))
+])
+const subjects = computed(() => [...new Set(cards.value.map(({ question }) => question.subject).filter(Boolean))])
+const shown = computed(() => cards.value.filter((card) =>
+  (status.value === 'all' || statusOf(card) === status.value) && (!subject.value || card.question.subject === subject.value)
+))
+// 換篩選就取消選取，才不會刪到看不見的卡片
+const resetList = () => {
+  limit.value = PAGE
+  selected.value = new Set()
+}
+const setStatus = (key) => {
+  status.value = key
+  resetList()
 }
 
-// Load state tracking
-const fetchedCardIds = ref(new Set())
-
-// Swiper event handlers
-const onSwiperInit = (swiper) => {
-  swiperInstance.value = swiper
-  loadSurroundingOptions(swiper.activeIndex)
+const selecting = ref(false)
+const selected = ref(new Set())
+const selectedCards = computed(() => cards.value.filter(({ id }) => selected.value.has(id)))
+const allSelected = computed(() => shown.value.length > 0 && selected.value.size === shown.value.length)
+const toggleSelecting = () => {
+  selecting.value = !selecting.value
+  selected.value = new Set()
+}
+const toggle = (id) => {
+  const next = new Set(selected.value)
+  if (!next.delete(id)) next.add(id)
+  selected.value = next
+}
+const toggleAll = () => {
+  selected.value = new Set(allSelected.value ? [] : shown.value.map(({ id }) => id))
 }
 
-const onSlideChange = () => {
-  if (swiperInstance.value) {
-    swiperActiveIndex.value = swiperInstance.value.activeIndex
-    isCardFlipped.value = false
-    loadSurroundingOptions(swiperActiveIndex.value)
-  }
+const session = ref(null)
+let sessions = 0
+let reviewed = false // 複習過就要重新載入日期，就算後來又接著練習忘記的
+const start = (list, practice = false) => {
+  reviewed ||= !practice
+  session.value = { key: ++sessions, cards: [...list], practice }
+}
+const exit = () => {
+  session.value = null
+  if (reviewed) load()
+  reviewed = false
 }
 
-// Handle card flip
-const handleCardFlip = (index) => {
-  if (index === swiperActiveIndex.value) {
-    isCardFlipped.value = true
-  }
+const deleting = ref(null)
+const deleteError = ref('')
+const busy = ref(false)
+const askDelete = (ids) => {
+  deleteError.value = ''
+  deleting.value = ids
 }
-
-const showError = (msg, retryAction = null) => {
-  // Clear any existing timer
-  if (errorDismissTimer.value) {
-    clearTimeout(errorDismissTimer.value)
-  }
-
-  errorMessage.value = msg
-  errorRetryAction.value = retryAction
-
-  // Auto-dismiss after 4 seconds
-  errorDismissTimer.value = setTimeout(() => {
-    dismissError()
-  }, 4000)
+const closeDelete = () => {
+  if (!busy.value) deleting.value = null
 }
-
-const dismissError = () => {
-  errorMessage.value = ''
-  errorRetryAction.value = null
-  if (errorDismissTimer.value) {
-    clearTimeout(errorDismissTimer.value)
-    errorDismissTimer.value = null
-  }
-}
-
-const retryLastAction = async () => {
-  if (errorRetryAction.value) {
-    const action = errorRetryAction.value
-    dismissError()
-    await action()
-  }
-}
-
-const showSuccess = (msg) => {
-  successMessage.value = msg
-  setTimeout(() => successMessage.value = '', 3000)
-}
-
-// Load data
-const loadStats = async () => {
+const remove = async () => {
+  busy.value = true
+  deleteError.value = ''
+  const ids = new Set(deleting.value)
   try {
-    isStatsLoading.value = true
-    stats.value = await flashcardService.getStatistics()
+    await flashcardService.deleteFlashcards([...ids])
+    cards.value = cards.value.filter(({ id }) => !ids.has(id))
+    if (!subjects.value.includes(subject.value)) subject.value = ''
+    selected.value = new Set()
+    selecting.value = false
+    deleting.value = null
   } catch (e) {
-    showError(e.message, loadStats)
+    console.error('刪除快閃卡失敗:', e)
+    deleteError.value = '沒有刪掉，請再試一次'
   } finally {
-    isStatsLoading.value = false
+    busy.value = false
   }
 }
-
-const loadFlashcards = async () => {
-  try {
-    isListLoading.value = true
-    const params = statusFilter.value !== 'all' ? { status: statusFilter.value } : {}
-    allFlashcards.value = await flashcardService.getFlashcards(params)
-    currentPage.value = 1 // Reset to first page on reload
-  } catch (e) {
-    showError(e.message, loadFlashcards)
-  } finally {
-    isListLoading.value = false
-  }
-}
-
-const handlePageChange = (page) => {
-  currentPage.value = page
-}
-
-const handleSizeChange = (size) => {
-  pageSize.value = size
-  currentPage.value = 1
-}
-
-const loadDueFlashcards = async () => {
-  try {
-    dueFlashcards.value = await flashcardService.getDueFlashcards()
-  } catch (e) {
-    showError(e.message, loadDueFlashcards)
-  }
-}
-
-const loadSurroundingOptions = async (currentIndex) => {
-  // Load current card and next 2 cards
-  for (let i = 0; i < 3; i++) {
-    const targetIndex = currentIndex + i
-    if (targetIndex >= reviewCards.value.length) continue
-
-    const card = reviewCards.value[targetIndex]
-
-    // Skip if already fetched or currently fetching (we can use the set)
-    if (fetchedCardIds.value.has(card.id)) continue
-
-    // Mark as fetched/fetching to prevent duplicate requests
-    fetchedCardIds.value.add(card.id)
-
-    try {
-      // Non-blocking fetch (don't await loop iteration)
-      questionService.getQuestion(card.question).then(({ data }) => {
-        cardOptions.value = {
-          ...cardOptions.value,
-          [card.id]: data.options || []
-        }
-      }).catch(() => {
-        cardOptions.value = {
-          ...cardOptions.value,
-          [card.id]: []
-        }
-      })
-    } catch (e) {
-      console.error(e)
-    }
-  }
-}
-
-// Review functions
-const startReview = async (isPractice = false) => {
-  try {
-    isPracticeMode.value = isPractice
-
-    if (isPractice) {
-      if (allFlashcards.value.length === 0) {
-        showError('沒有可供複習的卡片')
-        return
-      }
-      reviewCards.value = [...allFlashcards.value]
-    } else {
-      await loadDueFlashcards()
-      if (dueFlashcards.value.length === 0) {
-        showError('沒有待複習的卡片')
-        return
-      }
-      reviewCards.value = [...dueFlashcards.value]
-    }
-
-    swiperActiveIndex.value = 0
-    isCardFlipped.value = false
-    cardRefs.value = []
-    fetchedCardIds.value.clear()
-    cardOptions.value = {}
-
-    reviewMode.value = true
-  } catch (e) {
-    showError(e.message, () => startReview(isPractice))
-  }
-}
-
-const startPracticeSelected = async () => {
-  if (selectedFlashcardIds.value.length === 0) return
-
-  try {
-    isPracticeMode.value = true
-
-    // Filter currently loaded flashcards by selection
-    const selectedCards = allFlashcards.value.filter(card =>
-      selectedFlashcardIds.value.includes(card.id)
-    )
-
-    if (selectedCards.length === 0) {
-      showError('無法載入選取的卡片')
-      return
-    }
-
-    reviewCards.value = selectedCards
-    swiperActiveIndex.value = 0
-    isCardFlipped.value = false
-    cardRefs.value = []
-    fetchedCardIds.value.clear()
-    cardOptions.value = {}
-
-    reviewMode.value = true
-  } catch (e) {
-    showError(e.message, startPracticeSelected)
-  }
-}
-
-
-
-const rateCard = async (rating) => {
-  if (!currentCard.value || isRating.value) return
-  isRating.value = true
-
-  try {
-    // Only call API if not in practice mode and rating > 0
-    if (!isPracticeMode.value && rating > 0) {
-      await flashcardService.reviewFlashcard(currentCard.value.id, rating)
-    }
-
-    // Check if there are more cards
-    if (swiperActiveIndex.value < reviewCards.value.length - 1) {
-      // Move to next card
-      isCardFlipped.value = false
-      if (swiperInstance.value) {
-        swiperInstance.value.slideNext()
-      }
-    } else {
-      // Finished all cards
-      showSuccess(isPracticeMode.value
-        ? `🎉 完成！練習了 ${reviewCards.value.length} 張卡片`
-        : `🎉 完成！複習了 ${reviewCards.value.length} 張卡片`
-      )
-      exitReview()
-    }
-  } catch (e) {
-    // Create a retry function that captures the current rating
-    const retryRating = () => rateCard(rating)
-    showError(e.message, retryRating)
-  } finally {
-    isRating.value = false
-  }
-}
-
-const exitReview = () => {
-  reviewMode.value = false
-  reviewCards.value = []
-  swiperActiveIndex.value = 0
-  isCardFlipped.value = false
-  cardOptions.value = {}
-  cardRefs.value = []
-  swiperInstance.value = null
-  loadStats()
-  loadFlashcards()
-}
-
-// CRUD
-const handleDelete = async (id) => {
-  try {
-    await flashcardService.deleteFlashcard(id)
-    allFlashcards.value = allFlashcards.value.filter(c => c.id !== id)
-    loadStats()
-    showSuccess('快閃卡已刪除')
-  } catch (e) {
-    // Create a retry function that captures the card id
-    const retryDelete = () => handleDelete(id)
-    showError(e.message, retryDelete)
-  } finally {
-    // Reset the deleting state in CardList component
-    cardListRef.value?.resetDeletingState()
-  }
-}
-
-const handleFilterChange = (status) => {
-  statusFilter.value = status
-}
-
-const handleSelectionChange = (selectedIds) => {
-  selectedFlashcardIds.value = selectedIds
-}
-
-const clearSelection = () => {
-  selectedFlashcardIds.value = []
-}
-
-const deleteSelectedFlashcards = async () => {
-  if (selectedFlashcardIds.value.length === 0) return
-
-  const confirmMessage = `確定要刪除選取的 ${selectedFlashcardIds.value.length} 張快閃卡嗎？此操作無法復原。`
-  if (!confirm(confirmMessage)) return
-
-  isDeletingSelected.value = true
-  const idsToDelete = [...selectedFlashcardIds.value]
-  let successCount = 0
-  let failCount = 0
-
-  for (const id of idsToDelete) {
-    try {
-      await flashcardService.deleteFlashcard(id)
-      allFlashcards.value = allFlashcards.value.filter(c => c.id !== id)
-      successCount++
-      // Remove from selection
-      const index = selectedFlashcardIds.value.indexOf(id)
-      if (index > -1) {
-        selectedFlashcardIds.value.splice(index, 1)
-      }
-    } catch (e) {
-      console.error(`Failed to delete flashcard ${id}`, e)
-      failCount++
-    }
-  }
-
-  isDeletingSelected.value = false
-
-  // Show result
-  if (failCount === 0) {
-    showSuccess(`成功刪除 ${successCount} 張快閃卡`)
-  } else {
-    showError(`刪除完成：成功 ${successCount} 張，失敗 ${failCount} 張`)
-  }
-
-  // Refresh stats
-  loadStats()
-  // Reset deleting state in CardList component
-  cardListRef.value?.resetDeletingState()
-}
-
-watch(statusFilter, loadFlashcards)
-onMounted(() => {
-  loadStats()
-  loadFlashcards()
-})
 </script>
 
 <style scoped>
-.container {
+.page {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 20px;
-}
-
-/* Page Header */
-.page-header {
-  text-align: center;
-  margin-bottom: 30px;
-}
-
-.page-header h2 {
-  font-size: 28px;
-  font-weight: 800;
+  padding: 28px 20px 80px;
   color: var(--text-primary);
-  margin-bottom: 8px;
 }
 
-.page-header p {
+h1 {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+button,
+select,
+.outline {
+  font: inherit;
+  font-size: 15px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.note {
   color: var(--text-secondary);
-  font-size: 14px;
 }
 
-/* Alerts */
-.alert {
-  padding: 12px 16px;
-  border-radius: 10px;
-  margin-bottom: 16px;
-  font-size: 14px;
+.empty {
+  max-width: 560px;
+}
+
+.empty p {
+  margin: 8px 0 20px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.links {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
-.alert-message {
-  flex: 1;
-}
-
-.alert-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.alert.error {
-  background: var(--danger-soft);
-  color: #9a1b1b;
-  border: 1px solid #f3d6d6;
-}
-
-.alert.success {
-  background: var(--success-soft);
-  color: #1f6a3b;
-  border: 1px solid #cef3e8;
-}
-
-.btn-retry {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  background: rgba(154, 27, 27, 0.1);
-  border: 1px solid #9a1b1b;
-  color: #9a1b1b;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  transition: all 0.2s;
-}
-
-.btn-retry:hover {
-  background: #9a1b1b;
-  color: white;
-}
-
-.btn-dismiss {
-  display: flex;
+.outline {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.outline:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.outline.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.text {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
   background: transparent;
-  border: none;
-  color: inherit;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 18px;
-  opacity: 0.7;
-  transition: all 0.2s;
+  color: var(--primary-text);
+  font-weight: 600;
 }
 
-.btn-dismiss:hover {
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.1);
+/* 今天的一疊：和考卷頁的卡片同一種樣子，後面露出幾張代表還有幾張 */
+.today {
+  position: relative;
+  max-width: 560px;
+  margin-bottom: 56px;
 }
 
-/* Review Mode */
-.review-mode {
-  min-height: 80vh;
+.today::before,
+.today::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  content: '';
+}
+
+.today.photo::before,
+.today.photo::after {
+  border-color: transparent;
+  background: #33475f;
+}
+
+.today::before {
+  inset: 0 36px;
+  transform: translateY(20px);
+}
+
+.today.photo::before {
+  background: #4b6078;
+}
+
+.today::after {
+  inset: 0 18px;
+  transform: translateY(10px);
+}
+
+.left--1::before,
+.left--1::after,
+.left-0::before,
+.left-0::after,
+.left-1::before {
+  display: none;
+}
+
+.top-card {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-}
-
-/* Review Header */
-.review-header {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 30px;
-  padding: 20px 24px;
-  background: var(--surface);
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: 1px solid var(--border);
-}
-
-.progress-info {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.progress-text {
-  font-weight: 700;
-  font-size: 16px;
-  color: var(--text-primary);
-  min-width: 70px;
-  white-space: nowrap;
-}
-
-.progress-bar {
-  flex: 1;
-  height: 10px;
-  background: var(--surface-hover);
-  border-radius: 10px;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 230px;
   overflow: hidden;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-elegant);
 }
 
-.progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-hover) 100%);
-  border-radius: 10px;
-  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 0 10px rgba(71, 105, 150, 0.4);
+.photo .top-card {
+  border-color: transparent;
+  background: #1d2a3a;
+  color: #fff;
 }
 
-.btn-exit {
+.top-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.top-card h2 {
+  font-size: 28px;
+}
+
+.top-card p {
+  margin: 6px 0 20px;
+  font-size: 16px;
+}
+
+.main {
+  min-height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.main:hover {
+  background: var(--primary-hover);
+}
+
+.photo .main {
+  background: #fff;
+  color: #19212d;
+}
+
+.photo .main:hover {
+  background: #e4e9f0;
+}
+
+.list-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
-  background: var(--surface);
-  border: 2px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.list-head h2 {
+  margin-right: auto;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.statuses {
+  display: flex;
+  padding: 4px;
   border-radius: 12px;
-  cursor: pointer;
+  background: var(--surface-muted);
+}
+
+.statuses button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
   color: var(--text-secondary);
-  font-weight: 600;
-  font-size: 15px;
-  transition: all 0.3s ease;
   white-space: nowrap;
 }
 
-.btn-exit:hover {
+.statuses .on {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+select {
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 36px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background-color: var(--surface);
+  color: var(--text-primary);
+}
+
+.list {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+}
+
+li + li {
+  border-top: 1px solid var(--border);
+}
+
+li:hover {
+  background: var(--surface-muted);
+}
+
+li.picked {
   background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary-text);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(71, 105, 150, 0.2);
 }
 
-.btn-exit:active {
-  transform: translateY(0);
+.row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.review-alert {
-  margin: 0 0 16px 0;
+.row input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
 }
 
-.flashcard-swiper {
-  width: 100%;
-  height: 600px;
-  padding: 60px 30px;
+.remove {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 17px;
 }
 
-.selection-toolbar-wrapper {
-  bottom: 100px;
+.remove:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
-/* ========== RESPONSIVE DESIGN ========== */
+/* 有滑鼠的時候，移到那一列才出現 */
+@media (hover: hover) {
+  .remove {
+    opacity: 0;
+  }
 
-/* Tablet */
-@media (max-width: 1024px) {
-  .container {
-    padding: 16px;
+  li:hover .remove,
+  .remove:focus-visible {
+    opacity: 1;
   }
 }
 
-/* Mobile */
-@media (max-width: 768px) {
-  .container {
-    padding: 12px;
+.more {
+  margin: 16px auto 0;
+  display: flex;
+}
+
+.selection {
+  position: sticky;
+  z-index: 5;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px auto 0;
+  padding: 10px 12px 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-elegant);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 20px 16px 64px;
   }
 
-  .page-header h2 {
-    font-size: 22px;
+  .top-card {
+    min-height: 210px;
+    padding: 22px;
   }
 
-  .page-header {
-    margin-bottom: 20px;
+  .top-card h2 {
+    font-size: 24px;
   }
 
-  .alert {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .alert-message {
-    flex-basis: 100%;
-  }
-
-  .alert-actions {
+  .statuses {
     width: 100%;
-    justify-content: flex-end;
   }
 
-  .btn-retry {
-    padding: 8px 14px;
-    font-size: 12px;
-  }
-
-  .selection-toolbar-wrapper {
-    width: calc(100% - 24px);
-  }
-
-  .toolbar-content {
-    flex-wrap: wrap;
-    padding: 12px 16px;
-  }
-
-  .toolbar-actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .toolbar-btn span {
-    display: none;
-  }
-
-  .toolbar-btn {
-    padding: 8px 12px;
-  }
-
-  .toolbar-divider {
-    display: none;
-  }
-
-  .review-header {
-    flex-direction: column; /* Stack exit button and progress */
-    padding: 12px;
-    gap: 12px;
-    align-items: stretch; /* Full width */
-  }
-
-  .progress-info {
-    width: 100%;
-    order: 2; /* Progress below on mobile */
-  }
-
-  .btn-exit {
-    order: 1; /* Exit button on top */
-    align-self: flex-end; /* Align right */
-    width: auto;
-    padding: 8px 16px;
-  }
-
-  .flashcard-swiper {
-    height: 500px; /* Reduced height for mobile */
-    padding: 20px 10px; /* Reduced padding */
-  }
-
-  .btn-exit {
-    padding: 8px 16px;
+  .statuses button {
+    flex: 1;
+    padding: 0 4px;
     font-size: 14px;
   }
 
-  .btn-exit span {
-    display: none;
+  select {
+    width: 100%;
   }
 
-  .flashcard-swiper-container {
-    padding: 20px;
-    max-width: 100%;
+  .row {
+    padding: 14px 4px 14px 16px;
   }
 
-  .flashcard-swiper {
-    height: 500px;
-    padding: 40px 20px;
+  .remove {
+    margin-right: 4px;
+  }
+
+  .selection {
+    gap: 4px;
+    width: 100%;
+    padding: 8px 8px 8px 14px;
+    font-size: 14px;
+  }
+
+  .selection .text {
+    margin-right: auto;
+    padding: 0 6px;
+  }
+
+  .selection .outline {
+    padding: 0 14px;
   }
 }
-
-/* Small Mobile */
-@media (max-width: 480px) {
-  .container {
-    padding: 8px;
-  }
-
-  .page-header h2 {
-    font-size: 20px;
-  }
-}
-
-/* Toolbar Info Button */
-.toolbar-btn-info {
-  background: var(--primary-soft);
-  color: #0369a1;
-}
-
-.toolbar-btn-info:hover {
-  background: var(--primary-soft);
-  color: #0284c7;
-  transform: translateY(-1px);
-}
-
-/* Dark Mode Overrides */
 </style>

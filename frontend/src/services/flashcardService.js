@@ -26,13 +26,6 @@ const normalizeFlashcard = (item = {}) => {
     }
 }
 
-const normalizeFlashcardStats = (stats = {}) => ({
-    total_cards: stats.total_cards ?? stats.total ?? 0,
-    due_cards: stats.due_cards ?? stats.due ?? 0,
-    review_streak: stats.review_streak ?? stats.streak ?? 0,
-    completion_percent: stats.completion_percent ?? stats.percent_complete ?? 0
-})
-
 const flashcardService = {
     // Get all flashcards for current user
     async getFlashcards() {
@@ -41,24 +34,22 @@ const flashcardService = {
         return (data || []).map(normalizeFlashcard)
     },
 
-    // Get due flashcards for review
-    async getDueFlashcards() {
-        const { data, error } = await supabase.rpc('get_due_flashcards', { p_limit: 20 })
-        if (error) throw new Error(error.message)
-        return (data || []).map(normalizeFlashcard)
-    },
-
-    // Get flashcard statistics
-    async getStatistics() {
-        const { data, error } = await supabase.rpc('get_flashcard_stats')
-        if (error) throw new Error(error.message)
-        return normalizeFlashcardStats(data || {})
-    },
-
-    // Get flashcard history (placeholder)
-    async getHistory() {
-        // Supabase doesn't have a review history table yet
-        return []
+    // 快閃卡頁要用的：卡片連同題目、選項和解析，依下次複習的日期排
+    async getCards() {
+        const PAGE = 1000 // 資料庫一次最多回這麼多
+        const cards = []
+        for (let from = 0; ; from += PAGE) {
+            const { data, error } = await supabase.from('flashcard')
+                .select('id, status, ease_factor, interval_days, repetition, next_review_date, review_count, question!inner(id, type, content, explanation, subject, category, year, options:question_option(id, content, is_correct, order))')
+                .order('next_review_date').order('id').range(from, from + PAGE - 1)
+            if (error) throw new Error(error.message)
+            cards.push(...data)
+            if (data.length < PAGE) break
+        }
+        return cards.map((card) => ({
+            ...card,
+            question: { ...card.question, options: [...card.question.options].sort((a, b) => a.order - b.order) }
+        }))
     },
 
     // Create flashcard from question
@@ -86,7 +77,7 @@ const flashcardService = {
         return data
     },
 
-    // Review flashcard with SM2 rating (0=Again, 1=Hard, 2=Good, 3=Easy)
+    // 記錄這次複習，評分見 lib/flashcards.js
     async reviewFlashcard(flashcardId, rating) {
         const { data, error } = await supabase.rpc('review_flashcard', {
             p_flashcard_id: flashcardId,
@@ -94,6 +85,13 @@ const flashcardService = {
         })
         if (error) throw new Error(error.message)
         return data
+    },
+
+    async deleteFlashcards(ids) {
+        for (let i = 0; i < ids.length; i += 100) {
+            const { error } = await supabase.from('flashcard').delete().in('id', ids.slice(i, i + 100))
+            if (error) throw new Error(error.message)
+        }
     },
 
     // Delete flashcard
