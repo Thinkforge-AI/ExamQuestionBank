@@ -224,6 +224,25 @@ const examService = {
     return { success: true }
   },
 
+  // 自訂考卷的背景（lib/examCover），考卷 id 對到背景，沒設定的不在裡面
+  async getCovers() {
+    const { data, error } = await supabase.from('exam').select('id, cover').eq('publish', false).not('cover', 'is', null)
+    if (error) throw new Error(error.message)
+    return new Map(data.map(({ id, cover }) => [id, cover]))
+  },
+
+  async getCover(examId) {
+    const { data, error } = await supabase.from('exam').select('cover').eq('id', toNumber(examId)).single()
+    if (error) throw new Error(error.message)
+    return data.cover
+  },
+
+  // null 是不放圖片。不是自己的考卷會找不到資料列而失敗
+  async setCover(examId, cover) {
+    const { error } = await supabase.from('exam').update({ cover }).eq('id', toNumber(examId)).select('id').single()
+    if (error) throw new Error(error.message)
+  },
+
   // Add question to exam (table fallback: no RPC available)
   async addQuestionToExam(examId, data = {}) {
     const questionId = toNumber(data.question_id ?? data.question ?? data.questionId)

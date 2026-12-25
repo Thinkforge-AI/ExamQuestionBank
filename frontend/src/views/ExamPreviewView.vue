@@ -29,9 +29,13 @@
         <div v-if="!isQuizActive && !showResults" class="start">
           <ExamHeader :exam="normalizedExam" v-bind="headerText" :count="countText" @back="goBack">
             <!-- 沒公開的是自己組的考卷 -->
-            <RouterLink v-if="exam.publish === false" class="edit" :to="`/exams/${exam.id}/edit`">
-              <i class="bi bi-pencil" aria-hidden="true"></i>編輯考卷
-            </RouterLink>
+            <ExamMenu
+              v-if="exam.publish === false"
+              :exam="exam"
+              :cover="cover"
+              @cover="cover = $event"
+              @deleted="router.replace('/practice')"
+            />
           </ExamHeader>
           <div class="modes">
             <button
@@ -314,11 +318,13 @@ import essayService from '@/services/essayService'
 import { useExamClock } from '@/composables/useExamClock'
 import { loadAttempt, saveAttempt, clearAttempt, fromServerAttempt, toServerProgress } from '@/lib/examAttemptStorage'
 import { formatWhen, formatSecondsLeft } from '@/lib/attemptFormat'
+import { coverSrc } from '@/lib/examCover'
 import { examPhoto, parseExamName } from '@/lib/examName'
 import { MIN_ANSWER, newEssayItem } from '@/lib/essay'
 
 // Import components
 import ExamHeader from '@/components/exam/ExamHeader.vue'
+import ExamMenu from '@/components/exam/ExamMenu.vue'
 import ExamPreloader from '@/components/exam/ExamPreloader.vue'
 import TimerComponent from '@/components/exam/TimerComponent.vue'
 import QuestionNavigator from '@/components/exam/QuestionNavigator.vue'
@@ -342,6 +348,7 @@ const MODE_NAMES = { practice: '練習', mock: '模擬考' }
 const exam = ref(null)
 const mode = ref('mock')
 const nextMode = ref('mock') // the mode to start in after clearing the saved progress
+const cover = ref(null) // 自訂考卷的背景
 const errorMessage = ref('')
 const error = ref(null)
 const starting = ref(false)
@@ -533,7 +540,8 @@ const isCurrentQuestionFlagged = computed(() => {
 // 名稱拆得出類科和科目的，科目當標題，配那個類科的照片
 const headerText = computed(() => {
   const { year, category, title } = parseExamName(exam.value?.name)
-  return category ? { title, label: `${category} ${year} 年`, photo: examPhoto(category, year) } : {}
+  const own = coverSrc(cover.value)
+  return category ? { title, label: `${category} ${year} 年`, photo: own || examPhoto(category, year) } : { photo: own }
 })
 
 const modeChoices = computed(() => {
@@ -621,6 +629,9 @@ const loadExam = async () => {
     // 選擇題在前，申論題在後，各自照考卷的順序
     const questions = data?.exam_questions || []
     exam.value = data && { ...data, exam_questions: [...questions.filter((eq) => !isEssay(eq)), ...questions.filter(isEssay)] }
+    if (exam.value?.publish === false) {
+      examService.getCover(exam.value.id).then((value) => { cover.value = value }).catch((err) => console.warn('Could not load the cover', err))
+    }
     await Promise.all([loadAllQuestionDetails(), exam.value && loadEssays()])
     
     // An unfinished attempt? Ask whether to continue instead of resuming silently.
@@ -1309,24 +1320,6 @@ defineExpose({
   max-width: 880px;
   margin-right: auto;
   margin-left: auto;
-}
-
-.edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  color: var(--text-primary);
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.edit:hover {
-  background: var(--surface);
 }
 
 .modes {

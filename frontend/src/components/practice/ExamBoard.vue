@@ -96,7 +96,8 @@
           <span>自訂考卷</span>
         </button>
         <div v-for="exam in custom" :key="exam.id" class="own">
-          <button type="button" class="card small" @click="$emit('open', exam.id)">
+          <button type="button" class="card small" :class="{ photo: exam.photo }" @click="$emit('open', exam.id)">
+            <CardPhoto v-if="exam.photo" :src="exam.photo" />
             <span class="card-title">{{ exam.title }}</span>
             <span class="card-foot">
               <span>{{ exam.meta }}</span>
@@ -104,9 +105,8 @@
               <i class="bi bi-arrow-right go" aria-hidden="true"></i>
             </span>
           </button>
-          <RouterLink class="edit" :to="`/exams/${exam.id}/edit`" :aria-label="`編輯「${exam.title}」`">
-            <i class="bi bi-pencil" aria-hidden="true"></i>編輯
-          </RouterLink>
+          <ExamMenu class="own-menu" :exam="{ id: exam.id, name: exam.title }" :cover="covers.get(exam.id)"
+            @deleted="$emit('deleted', exam)" @cover="(cover) => $emit('cover', { id: exam.id, cover })" />
         </div>
       </div>
     </section>
@@ -118,6 +118,8 @@ import { computed, reactive } from 'vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { EffectCards } from 'swiper/modules'
 import CardPhoto from '@/components/common/CardPhoto.vue'
+import ExamMenu from '@/components/exam/ExamMenu.vue'
+import { coverSrc } from '@/lib/examCover'
 import { examPhoto, parseExamName } from '@/lib/examName'
 import 'swiper/css'
 import 'swiper/css/effect-cards'
@@ -134,11 +136,13 @@ const props = defineProps({
   essays: { type: Array, default: () => [] },
   // 放了申論題的考卷：考卷 id 對到有幾題申論
   essayCounts: { type: Map, default: () => new Map() },
+  // 自訂考卷的背景：考卷 id 對到背景，見 lib/examCover
+  covers: { type: Map, default: () => new Map() },
   // 打開的是哪一疊、哪一年；沒有就顯示所有卡片
   deck: { type: String, default: '' },
   year: { type: Number, default: 0 }
 })
-const emit = defineEmits(['open', 'open-essay', 'select', 'create'])
+const emit = defineEmits(['open', 'open-essay', 'select', 'create', 'deleted', 'cover'])
 
 const open = ({ essay, id }) => emit(essay ? 'open-essay' : 'open', id)
 
@@ -231,7 +235,8 @@ const decks = computed(() => {
 // 沒公開的是自己組的考卷，照建立時間，新的在前
 const custom = computed(() => props.exams.filter((exam) => exam.publish === false).map((exam) => ({
   ...toRow(exam),
-  title: exam.name
+  title: exam.name,
+  photo: coverSrc(props.covers.get(exam.id))
 })))
 
 // 最近寫的排前面；照片跟它那一疊的卡片一樣
@@ -249,7 +254,7 @@ const unfinished = computed(() => {
         id: exam.id,
         title: own ? name : title,
         label: own ? '自訂' : [category, year && `${year} 年`].filter(Boolean).join(' '),
-        photo: own ? undefined : examPhoto(category, year),
+        photo: own ? coverSrc(props.covers.get(exam.id)) : examPhoto(category, year),
         mode: exam.open_attempt.mode === 'practice' ? '練習' : '模擬考',
         done: exam.open_attempt.answered_count,
         total: exam.open_attempt.question_count
@@ -394,41 +399,20 @@ h2 {
   -webkit-line-clamp: 2;
 }
 
-/* 自己的考卷，右上角可以編輯 */
+/* 自己的考卷，右上角是選單 */
 .own {
   position: relative;
 }
 
 .own .card-title {
-  padding-right: 84px;
+  padding-right: 48px;
 }
 
-.edit {
+.own-menu {
   position: absolute;
   z-index: 2;
-  top: 12px;
-  right: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  color: var(--text-primary);
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.edit:hover {
-  background: var(--surface);
-  color: var(--primary-text);
-}
-
-.edit:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  top: 10px;
+  right: 10px;
 }
 
 .card.add {

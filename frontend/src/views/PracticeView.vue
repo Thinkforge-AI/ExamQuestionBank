@@ -55,10 +55,11 @@
                 <!-- Exams Tab -->
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
-                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :essay-counts="essayCounts" :deck="openedDeck"
+                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :essay-counts="essayCounts" :covers="covers" :deck="openedDeck"
                         :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck"
                         @open-essay="(id) => router.push({ name: 'Essay', params: { id } })"
-                        @create="router.push('/exams/create')" />
+                        @create="router.push('/exams/create')"
+                        @deleted="onExamDeleted" @cover="({ id, cover }) => covers.set(id, cover)" />
                 </section>
 
                 <!-- Wrong Questions Tab -->
@@ -207,6 +208,7 @@ const practiceExams = ref([])
 const myExams = ref([]) // 自己建立或寫過的考卷，帶著成績和未寫完的進度
 const essays = ref([])
 const essayCounts = ref(new Map())
+const covers = ref(new Map())
 const wrongQuestions = ref([])
 const bookmarks = ref([])
 const loadingExams = ref(false)
@@ -353,20 +355,22 @@ const loadData = async () => {
     loadingBookmarks.value = true
 
     try {
-        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers, counts] = await Promise.all([
+        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers, counts, coverMap] = await Promise.all([
             examStore.getExamStats().catch(() => ({ data: {} })),
             examStore.getPracticeExams({ page_size: 100 }).catch(() => ({ data: [] })),
             examStore.getWrongQuestions().catch(() => ({ data: [] })),
             examStore.getBookmarks().catch(() => ({ data: [] })),
             examService.getMyExams().catch(() => ({ data: [] })),
             essayService.getPapers().catch((e) => { console.error('載入申論題失敗:', e); return [] }),
-            essayService.getExamCounts().catch((e) => { console.error('載入申論考卷失敗:', e); return new Map() })
+            essayService.getExamCounts().catch((e) => { console.error('載入申論考卷失敗:', e); return new Map() }),
+            examService.getCovers().catch((e) => { console.error('載入考卷背景失敗:', e); return new Map() })
         ])
         Object.assign(stats, statsRes.data || {})
         practiceExams.value = Array.isArray(examsRes.data) ? examsRes.data : examsRes.data?.results || []
         myExams.value = myExamsRes.data
         essays.value = papers
         essayCounts.value = counts
+        covers.value = coverMap
         wrongQuestions.value = wrongRes.data || []
         bookmarks.value = bookmarkRes.data || []
     } catch (e) {
@@ -376,6 +380,12 @@ const loadData = async () => {
         loadingWrong.value = false
         loadingBookmarks.value = false
     }
+}
+
+const onExamDeleted = ({ id, title }) => {
+    practiceExams.value = practiceExams.value.filter((exam) => exam.id !== id)
+    myExams.value = myExams.value.filter((exam) => exam.id !== id)
+    notify(`已刪除「${title}」`)
 }
 
 const viewExam = (examId) => router.push({ name: 'ExamPreview', params: { id: examId } })
