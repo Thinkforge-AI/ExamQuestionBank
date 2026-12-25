@@ -113,7 +113,8 @@ const mockQuestionDetails = {
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/exam/:id', name: 'exam-preview', component: ExamPreviewView }
+    { path: '/exam/:id', name: 'exam-preview', component: ExamPreviewView },
+    { path: '/essays/:id', name: 'Essay', component: { template: '<p />' } }
   ]
 })
 
@@ -191,6 +192,14 @@ describe('ExamPreviewView Integration Tests', () => {
       await wrapper.find('button[data-mode="practice"]').trigger('click')
       await flushPromises()
     }
+
+    it('sends an essay-only exam to the essay page', async () => {
+      const exam_questions = [{ id: 1, question: 1877, question_type: 'essay' }, { id: 2, question: 1880, question_type: 'essay' }]
+      examService.getExam.mockResolvedValue({ data: { ...mockExam, exam_questions } })
+      await mountComponent()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/essays/1877?exam=1')
+    })
 
     it('has no timer and shows the answer once an option is picked', async () => {
       await startPractice()

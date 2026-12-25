@@ -11,6 +11,10 @@
                         <h1>自訂考卷</h1>
                         <p>點題目加進考卷，換篩選或換頁都會保留</p>
                     </div>
+                    <div class="types" role="group" aria-label="題型">
+                        <button v-for="type in QUESTION_TYPES" :key="type.key" type="button" :class="{ on: type.key === questionType }"
+                            :aria-pressed="type.key === questionType" @click="setQuestionType(type.key)">{{ type.label }}</button>
+                    </div>
                 </header>
                 <div v-else-if="!openedDeck" class="page-top">
                     <h1>{{ PAGE_TITLES[currentTab] }}</h1>
@@ -27,8 +31,9 @@
                             :search-page="searchPage" :search-page-size-value="searchPageSize"
                             @search-questions="handleQuestionListSearch" @load-tags="loadTags"
                             @update:selected-ids="handleSelectedIdsChange">
+                            <!-- 收藏頁是用選擇題的方式練習，申論題先不給收藏 -->
                             <template #item-actions="{ item }">
-                                <button class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
+                                <button v-if="questionType !== 'essay'" class="btn btn-icon bookmark-button" :class="{ on: item.is_bookmarked }"
                                     :title="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                     :aria-label="item.is_bookmarked ? '取消收藏' : '加入收藏'"
                                     @click="toggleBookmark(item)">
@@ -38,7 +43,7 @@
                         </QuestionList>
                     </KeepAlive>
                     <div v-if="isBuilding" class="build-side">
-                        <ExamDraft v-model:exam="newExam" :questions="draftQuestions" :creating="isCreatingExam"
+                        <ExamDraft v-model:exam="newExam" :questions="draftQuestions" :essay="questionType === 'essay'" :creating="isCreatingExam"
                             :error="createError" @create="createExam" @clear="clearSelection"
                             @remove="questionListRef?.toggleCheck($event)" @add-to-existing="openAddToExamModal" />
                     </div>
@@ -92,7 +97,7 @@
                 <!-- Exams Tab -->
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
-                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :deck="openedDeck"
+                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :essay-exam-ids="essayExamIds" :deck="openedDeck"
                         :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck"
                         @open-essay="(id) => router.push({ name: 'Essay', params: { id } })"
                         @create="setTab('questions')" />
@@ -209,7 +214,7 @@
                     </div>
 
                     <div v-else-if="userExamsForAdd.length === 0" class="no-exams-warning">
-                        <p>你還沒有自己的考卷，關掉這裡後按「建立考卷」就能新增一份</p>
+                        <p>你還沒有{{ questionType === 'essay' ? '申論題' : '選擇題' }}的自訂考卷，關掉這裡後按「建立並開始作答」就能新增一份</p>
                     </div>
 
                     <div v-else class="exam-select-list">
@@ -297,6 +302,7 @@ const stats = reactive({ total_bank: 0, total_answered: 0, accuracy: 0, exam_cou
 const practiceExams = ref([])
 const myExams = ref([]) // 自己建立或寫過的考卷，帶著成績和未寫完的進度
 const essays = ref([])
+const essayExamIds = ref(new Set())
 const wrongQuestions = ref([])
 const bookmarks = ref([])
 const loadingExams = ref(false)
@@ -319,6 +325,7 @@ const searchFilters = ref({
     source: 'all'
 })
 const selectedQuestionIds = ref([])
+const draftType = ref('') // 已選的題目是哪種題型，沒選就是空的
 const tagOptions = ref([])
 const facets = ref(undefined)
 const searchResults = ref([])
@@ -474,18 +481,20 @@ const loadData = async () => {
     loadingBookmarks.value = true
 
     try {
-        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers] = await Promise.all([
+        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers, paperExamIds] = await Promise.all([
             examStore.getExamStats().catch(() => ({ data: {} })),
             examStore.getPracticeExams({ page_size: 100 }).catch(() => ({ data: [] })),
             examStore.getWrongQuestions().catch(() => ({ data: [] })),
             examStore.getBookmarks().catch(() => ({ data: [] })),
             examService.getMyExams().catch(() => ({ data: [] })),
-            essayService.getPapers().catch((e) => { console.error('載入申論題失敗:', e); return [] })
+            essayService.getPapers().catch((e) => { console.error('載入申論題失敗:', e); return [] }),
+            essayService.getExamIds().catch((e) => { console.error('載入申論考卷失敗:', e); return new Set() })
         ])
         Object.assign(stats, statsRes.data || {})
         practiceExams.value = Array.isArray(examsRes.data) ? examsRes.data : examsRes.data?.results || []
         myExams.value = myExamsRes.data
         essays.value = papers
+        essayExamIds.value = paperExamIds
         wrongQuestions.value = wrongRes.data || []
         bookmarks.value = bookmarkRes.data || []
     } catch (e) {
@@ -511,7 +520,9 @@ const loadTags = async () => {
 
 const loadFacets = async () => {
     try {
-        facets.value = await questionService.getFacets()
+        const type = questionType.value
+        const result = await questionService.getFacets(type)
+        if (type === questionType.value) facets.value = result
     } catch (err) {
         console.error('載入篩選選項失敗:', err)
     }
@@ -542,10 +553,25 @@ const parseSearchQuery = (query) => {
     }
 }
 
+// 選擇題和申論題的作答方式、計分都不同，一份考卷只放一種。題型也寫在網址裡
+const QUESTION_TYPES = [{ key: 'multipleChoice', label: '選擇題' }, { key: 'essay', label: '申論題' }]
+const questionType = computed(() => (firstQuery(route.query.type) === 'essay' ? 'essay' : 'multipleChoice'))
+const typeQuery = (type) => ({ tab: 'questions', type: type === 'essay' ? type : undefined })
+const setQuestionType = (type) => {
+    if (type === questionType.value) return
+    if (selectedQuestionIds.value.length) {
+        const [from, to] = [questionType.value, type].map((key) => QUESTION_TYPES.find((item) => item.key === key).label)
+        notify(`一份考卷只能放一種題型。要改挑${to}，先把已選的${from}全部清除。`)
+        return
+    }
+    searchFilters.value = { ...searchFilters.value, tags: [] }
+    router.push({ path: '/practice', query: typeQuery(type) })
+}
+
 // Only non-default values are written, so a plain /practice URL stays clean.
 const buildSearchQuery = ({ page, size, search, subject, difficulty, year, category, source }) => {
     const query = { ...route.query }
-    for (const key of ['page', 'size', 'q', 'subject', 'difficulty', 'year', 'category', 'type', 'source']) delete query[key]
+    for (const key of ['page', 'size', 'q', 'subject', 'difficulty', 'year', 'category', 'source']) delete query[key]
     if (page > 1) query.page = String(page)
     if (size !== DEFAULT_PAGE_SIZE) query.size = String(size)
     if (search) query.q = search
@@ -584,8 +610,7 @@ const searchQuestions = async (page = 1) => {
         const params = {
             page: page,
             page_size: searchPageSize.value,
-            // 申論題還沒有作答畫面，先不能挑進考卷
-            type: 'multipleChoice'
+            type: questionType.value
         }
 
         // Add all filters
@@ -663,7 +688,13 @@ watch(
     () => {
         if (route.path !== '/practice' || currentTab.value !== 'questions') return
         const state = parseSearchQuery(route.query)
-        const key = searchStateKey(state)
+        // 挑到一半離開再回來，題型要跟已經選的題目一樣
+        const picked = draftType.value || questionType.value
+        if (picked !== questionType.value) {
+            router.replace({ path: '/practice', query: typeQuery(picked) })
+            return
+        }
+        const key = questionType.value + searchStateKey(state)
         if (key === loadedSearchKey) return
         loadedSearchKey = key
         searchFilters.value = {
@@ -683,6 +714,7 @@ watch(
 
 const handleSelectedIdsChange = (ids) => {
     selectedQuestionIds.value = ids
+    draftType.value = ids.length ? draftType.value || questionType.value : ''
 }
 
 const clearSelection = () => questionListRef.value?.clearSelection()
@@ -705,7 +737,7 @@ const createExam = async () => {
     try {
         const { data } = await examStore.createCustomExam({
             name: newExam.value.name,
-            timeLimit: newExam.value.timeLimit,
+            timeLimit: questionType.value === 'essay' ? 0 : newExam.value.timeLimit,
             questionIds: selectedQuestionIds.value
         })
         viewExam(data.id)
@@ -729,7 +761,9 @@ const openAddToExamModal = async () => {
     selectedExamIds.value = []
 
     try {
-        userExamsForAdd.value = (await examService.getMyExams()).data.filter(exam => exam.is_owner)
+        const [{ data }, essayIds] = await Promise.all([examService.getMyExams(), essayService.getExamIds()])
+        const essay = questionType.value === 'essay'
+        userExamsForAdd.value = data.filter(exam => exam.is_owner && (!exam.question_count || essayIds.has(exam.id) === essay))
     } catch (e) {
         console.error('Failed to load exams:', e)
         userExamsForAdd.value = []
@@ -1000,6 +1034,8 @@ watch([focusedQuestionEl, () => loadingWrong.value], async ([el, loading]) => {
         }, 2000)
     }
 }, { immediate: true })
+
+watch(() => isBuilding.value && questionType.value, (type) => { if (type) loadFacets() })
 
 onMounted(() => {
     loadData()
@@ -1341,6 +1377,7 @@ onMounted(() => {
 /* 自訂考卷 */
 .build-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin-bottom: 16px;
@@ -1357,6 +1394,35 @@ onMounted(() => {
     margin: 2px 0 0;
     color: var(--text-secondary);
     font-size: 14px;
+}
+
+.types {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+}
+
+.types button {
+    min-height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.types button:hover,
+.types button.on {
+    background: var(--primary-soft);
+    color: var(--primary-text);
 }
 
 .back-button {

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { groupPapers, parseEssaySource } from '@/lib/essay'
+import examService from '@/services/examService'
 
 const GRADE_COLUMNS = 'id, question_id, answer, score, max_score, feedback, created_at'
 
@@ -17,6 +18,26 @@ const callAI = async (body, fallback) => {
   throw new Error(detail?.error || fallback)
 }
 
+const readOriginalPaper = async (questionId) => {
+  const { source } = await read(supabase.from('question').select('source').eq('id', questionId).eq('type', 'essay').single())
+  const { exam } = parseEssaySource(source)
+  const questions = (await read(supabase.from('question').select('id, content, source')
+    .eq('type', 'essay').like('source', `${exam} 第%`)))
+    .map((question) => ({ ...question, ...parseEssaySource(question.source) }))
+    .sort((a, b) => a.number - b.number)
+  return { exam, questions }
+}
+
+// 題號照自訂考卷的順序，origin 留著原本是哪一份的第幾題
+const readCustomPaper = async (examId) => {
+  const { data } = await examService.getExam(examId)
+  const order = new Map(data.exam_questions.map(({ question }, index) => [question, index + 1]))
+  const questions = (await read(supabase.from('question').select('id, content, source').eq('type', 'essay').in('id', [...order.keys()])))
+    .map((question) => ({ ...question, ...parseEssaySource(question.source), origin: question.source, number: order.get(question.id) }))
+    .sort((a, b) => a.number - b.number)
+  return { exam: data.name, questions }
+}
+
 const essayService = {
   // 練習頁要列的申論考卷，帶著寫到哪裡和 AI 給的分數
   async getPapers() {
@@ -29,14 +50,15 @@ const essayService = {
     return groupPapers(questions, new Set(answers.map((answer) => answer.question_id)), grades)
   },
 
-  // 一題所在的整份考卷：題目、自己的作答和之前的閱卷結果
-  async getPaper(questionId) {
-    const { source } = await read(supabase.from('question').select('source').eq('id', questionId).eq('type', 'essay').single())
-    const { exam } = parseEssaySource(source)
-    const questions = (await read(supabase.from('question').select('id, content, source')
-      .eq('type', 'essay').like('source', `${exam} 第%`)))
-      .map((question) => ({ ...question, ...parseEssaySource(question.source) }))
-      .sort((a, b) => a.number - b.number)
+  // 放了申論題的自訂考卷 id
+  async getExamIds() {
+    const rows = await read(supabase.from('exam_question').select('exam_id, question!inner(type)').eq('question.type', 'essay'))
+    return new Set(rows.map((row) => row.exam_id))
+  },
+
+  // 整份考卷：題目、自己的作答和之前的閱卷結果。有 examId 是自訂考卷，沒有就是這題原本的考卷
+  async getPaper(questionId, examId) {
+    const { exam, questions } = await (examId ? readCustomPaper(examId) : readOriginalPaper(questionId))
     const ids = questions.map((question) => question.id)
     const [answers, grades, explanations] = await Promise.all([
       read(supabase.from('essay_answer').select('question_id, content').in('question_id', ids)),

@@ -15,12 +15,12 @@
       </button>
     </div>
 
-    <div class="fields">
+    <div class="fields" :class="{ single: essay }">
       <label>
         名稱
         <input v-model.trim="exam.name" type="text" maxlength="200" required>
       </label>
-      <label>
+      <label v-if="!essay">
         作答時間
         <select v-model="exam.timeLimit">
           <option v-for="minutes in TIME_LIMITS" :key="minutes" :value="minutes">{{ minutes ? `${minutes} 分鐘` : '不限時' }}</option>
@@ -65,6 +65,8 @@ const TIME_LIMITS = [0, 30, 60, 90, 120]
 
 const props = defineProps({
   questions: { type: Array, required: true },
+  // 申論題的作答頁不計時
+  essay: { type: Boolean, default: false },
   creating: { type: Boolean, default: false },
   error: { type: String, default: '' }
 })
@@ -121,6 +123,10 @@ h2 {
   grid-template-columns: minmax(0, 1fr) 112px;
   gap: 10px;
   padding: 0 18px 16px;
+}
+
+.fields.single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 label {

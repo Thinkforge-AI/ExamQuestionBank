@@ -127,6 +127,8 @@ const props = defineProps({
   myExams: { type: Array, default: () => [] },
   // 申論考卷，見 lib/essay 的 groupPapers
   essays: { type: Array, default: () => [] },
+  // 放了申論題的自訂考卷 id
+  essayExamIds: { type: Set, default: () => new Set() },
   // 打開的是哪一疊、哪一年；沒有就顯示所有卡片
   deck: { type: String, default: '' },
   year: { type: Number, default: 0 }
@@ -216,7 +218,11 @@ const decks = computed(() => {
 })
 
 // 沒公開的是自己組的考卷，照建立時間，新的在前
-const custom = computed(() => props.exams.filter((exam) => exam.publish === false).map((exam) => ({ ...toRow(exam), title: exam.name })))
+const custom = computed(() => props.exams.filter((exam) => exam.publish === false).map((exam) => ({
+  ...toRow(exam),
+  title: exam.name,
+  ...(props.essayExamIds.has(exam.id) && { meta: `${exam.question_count} 題申論` })
+})))
 
 // 最近寫的排前面；照片跟它那一疊的卡片一樣
 const unfinished = computed(() => {

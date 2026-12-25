@@ -497,6 +497,12 @@ const loadExam = async () => {
   
   try {
     const { data } = await examStore.getExam(route.params.id)
+    // 申論題的考卷用申論的作答頁
+    const questions = data?.exam_questions || []
+    if (questions.length && questions.every((question) => question.question_type === 'essay')) {
+      await router.replace({ name: 'Essay', params: { id: questions[0].question }, query: { exam: data.id } })
+      return
+    }
     exam.value = data
     await loadAllQuestionDetails()
     

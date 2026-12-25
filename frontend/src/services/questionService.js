@@ -24,12 +24,12 @@ const toIdList = (tags) => {
 }
 
 // 資料庫一次最多回 1000 列，分批讀完
-const readAllChoiceQuestions = async (columns) => {
+const readAllQuestions = async (columns, type) => {
   const PAGE = 1000
   const rows = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase.from('question')
-      .select(columns).eq('type', 'multipleChoice').order('id').range(from, from + PAGE - 1)
+      .select(columns).eq('type', type).order('id').range(from, from + PAGE - 1)
     if (error) throw new Error(error.message)
     rows.push(...data)
     if (data.length < PAGE) return rows
@@ -61,9 +61,9 @@ const questionService = {
     return { data }
   },
 
-  // 選擇題裡實際有的科目、類科和年度，給篩選選單用。沒登入時讀不到，會拿到空的清單
-  async getFacets() {
-    const rows = await readAllChoiceQuestions('subject, category, year')
+  // 這種題型實際有的科目、類科和年度，給篩選選單用。沒登入時讀不到，會拿到空的清單
+  async getFacets(type = 'multipleChoice') {
+    const rows = await readAllQuestions('subject, category, year', type)
     const distinct = (key) => [...new Set(rows.map((row) => row[key]).filter(Boolean))]
     return {
       subjects: distinct('subject').sort(),

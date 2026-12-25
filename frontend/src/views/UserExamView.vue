@@ -408,7 +408,8 @@ const loadSource = async (examId) => {
     sources.value[examId] = { status: 'loading', questionIds: [] }
     try {
         const res = await examStore.getExam(examId)
-        const questionIds = (res?.data?.exam_questions || []).map((eq) => eq.question).filter(Boolean)
+        // 模擬考只抽選擇題，申論題不能跟選擇題混在同一份
+        const questionIds = (res?.data?.exam_questions || []).filter((eq) => eq.question_type !== 'essay').map((eq) => eq.question).filter(Boolean)
         sources.value[examId] = { status: 'ready', questionIds }
     } catch (err) {
         console.error(`Failed to fetch exam ${examId}:`, err)

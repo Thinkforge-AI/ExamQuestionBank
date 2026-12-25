@@ -12,11 +12,11 @@
           <i class="bi bi-arrow-left" aria-hidden="true"></i>
         </button>
         <div class="names">
-          <h1>{{ name.title }}</h1>
-          <p>{{ [name.year && `${name.year} 年`, name.category].filter(Boolean).join(' ') }}</p>
+          <h1>{{ customId ? examName : name.title }}</h1>
+          <p>{{ customId ? '自訂考卷' : [name.year && `${name.year} 年`, name.category].filter(Boolean).join(' ') }}</p>
         </div>
         <nav aria-label="題目">
-          <RouterLink v-for="item in items" :key="item.id" replace :to="{ name: 'Essay', params: { id: item.id } }"
+          <RouterLink v-for="item in items" :key="item.id" replace :to="{ name: 'Essay', params: { id: item.id }, query: route.query }"
             :class="{ on: item === current }" :aria-current="item === current ? 'page' : undefined">
             第 {{ item.number }} 題
             <span>{{ item.grades.length ? `${Number(item.grades[0].score)} / ${item.points} 分` : `${item.points} 分` }}</span>
@@ -34,6 +34,7 @@
         </div>
 
         <section v-if="!narrow || view === 'question'" class="question" aria-label="題目">
+          <p v-if="current.origin" class="origin">{{ current.origin }}</p>
           <p class="body">{{ current.body }}</p>
           <details v-if="current.reference">
             <summary>參考條文</summary>
@@ -102,6 +103,8 @@ const SAVE_TEXT = { idle: '', saving: '儲存中…', saved: '已儲存', failed
 const route = useRoute()
 const router = useRouter()
 
+// 從自訂考卷打開時網址帶著考卷 id
+const customId = Number(route.query.exam) || 0
 const loading = ref(true)
 const loadError = ref('')
 const examName = ref('')
@@ -213,7 +216,7 @@ const explain = async (item) => {
   }
 }
 
-const goBack = () => router.push({ path: '/practice', query: { deck: name.value.category, year: name.value.year || undefined } })
+const goBack = () => router.push({ path: '/practice', query: customId ? {} : { deck: name.value.category, year: name.value.year || undefined } })
 
 onMounted(async () => {
   window.addEventListener('online', saveAll)
@@ -221,7 +224,7 @@ onMounted(async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession()
     userId = session?.user.id || ''
-    const paper = await essayService.getPaper(Number(route.params.id))
+    const paper = await essayService.getPaper(Number(route.params.id), customId)
     const answers = new Map(paper.answers.map((answer) => [answer.question_id, answer.content]))
     examName.value = paper.exam
     items.value = paper.questions.map((question) => {
@@ -231,6 +234,7 @@ onMounted(async () => {
         id: question.id,
         number: question.number,
         points: question.points,
+        origin: question.origin,
         ...splitReference(question.content),
         text,
         savedText,
@@ -452,6 +456,12 @@ nav a.on {
   line-height: 1.9;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.origin {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
 }
 
 details {
