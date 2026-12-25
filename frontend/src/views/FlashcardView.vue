@@ -28,7 +28,7 @@
       <template v-if="!opened">
         <div class="desk">
           <section ref="pileEl" class="today" aria-label="今天的牌堆">
-            <TodayPile :cards="dueCards" :photo="!!photo" :away="away ?? (drag?.item.leaving ? drag.item.cards[0].id : null)" @grab="(e, card) => grab(e, { ...cardItem(card), leaving: true })"
+            <TodayPile :cards="dueCards" :photo="!!photo" :photos="photos" :away="away ?? (drag?.item.leaving ? drag.item.cards[0].id : null)" @grab="(e, card) => grab(e, { ...cardItem(card), leaving: true })"
               @remove="(card, e) => removeToday(cardItem(card), pointOf(e))">
               <template #cover>
                 <CardPhoto v-if="photo" :src="photo" />
@@ -184,6 +184,8 @@ const decks = computed(() => {
     // 同類科的照片輪流用，相鄰的才不會一樣
     .map((deck, i) => ({ ...deck, photo: photoOf(deck.cards[0], i) }))
 })
+// 牌堆裡的題目和下面同一科用同一張照片
+const photos = computed(() => new Map(decks.value.flatMap((deck) => (deck.photo ? deck.cards.map((card) => [card.id, deck.photo]) : []))))
 const activeDeck = ref(0)
 const frontDeck = computed(() => decks.value[activeDeck.value])
 const openDeck = (deck) => router.push({ query: { subject: deck.name } })

@@ -9,10 +9,13 @@
         </div>
       </SwiperSlide>
       <SwiperSlide v-for="(card, i) in cards" :key="card.id">
-        <article class="card question" :class="{ away: card.id === away }" @pointerdown="i + 1 === active && $emit('grab', $event, card)" @click="go(i + 2)">
-          <p class="subject">{{ card.question.subject || card.question.category }}</p>
-          <p class="content">{{ card.question.content }}</p>
-          <button type="button" data-no-drag :tabindex="i + 1 === active ? 0 : -1" @click.stop="$emit('remove', card, $event)">移出今天</button>
+        <article class="card question" :class="{ away: card.id === away, photo: photos.get(card.id) }" @pointerdown="i + 1 === active && $emit('grab', $event, card)" @click="go(i + 2)">
+          <CardPhoto v-if="photos.get(card.id)" :src="photos.get(card.id)" />
+          <div class="face">
+            <p class="subject">{{ card.question.subject || card.question.category }}</p>
+            <p class="content">{{ card.question.content }}</p>
+            <button type="button" data-no-drag :tabindex="i + 1 === active ? 0 : -1" @click.stop="$emit('remove', card, $event)">移出今天</button>
+          </div>
         </article>
       </SwiperSlide>
     </Swiper>
@@ -32,12 +35,15 @@
 import { nextTick, ref, watch } from 'vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { EffectCards } from 'swiper/modules'
+import CardPhoto from '@/components/common/CardPhoto.vue'
 import 'swiper/css'
 import 'swiper/css/effect-cards'
 
 const props = defineProps({
   cards: { type: Array, required: true },
   photo: { type: Boolean, default: false },
+  // 卡片 id 對到科目照片，沒有照片的不在裡面
+  photos: { type: Map, required: true },
   // 正在被拿走的那張，先變淡
   away: { type: Number, default: null }
 })
@@ -96,7 +102,7 @@ watch(() => props.cards.length, async (count, before) => {
   justify-content: flex-end;
 }
 
-.cover.photo {
+.card.photo {
   border-color: transparent;
   background: #1d2a3a;
   color: #fff;
@@ -107,6 +113,38 @@ watch(() => props.cards.length, async (count, before) => {
   z-index: 1;
 }
 
+.question {
+  padding: 0;
+}
+
+.face {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  min-height: 0;
+  padding: 24px 28px;
+}
+
+/* 照片四周留一圈清楚的，中間是深色毛玻璃。照片本身的模糊和漸層就不用了 */
+.question :deep(.blurred),
+.question :deep(.card-photo)::after {
+  display: none;
+}
+
+.photo .face {
+  position: relative;
+  z-index: 1;
+  margin: 14px;
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(10, 18, 30, 0.6);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
 @media (hover: hover) {
   .question {
     cursor: grab;
@@ -114,7 +152,7 @@ watch(() => props.cards.length, async (count, before) => {
 }
 
 /* 只淡化文字，底色要留著，不然會透出後面幾張的字 */
-.question.away > * {
+.question.away .face > * {
   opacity: 0.3;
 }
 
@@ -151,6 +189,18 @@ watch(() => props.cards.length, async (count, before) => {
 
 .question button:hover {
   background: var(--primary-soft);
+}
+
+.photo .subject {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.photo button {
+  color: #fff;
+}
+
+.question.photo button:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .flip {
