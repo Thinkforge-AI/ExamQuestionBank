@@ -2,7 +2,7 @@
   <div ref="root" class="exam-menu" @keydown.esc="close">
     <button ref="trigger" type="button" class="trigger" :aria-label="`「${exam.name}」的選單`" title="更多"
       aria-haspopup="menu" :aria-expanded="open" @click="toggle">
-      <i class="bi bi-three-dots" aria-hidden="true"></i>
+      <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
     </button>
     <div v-if="open" ref="menu" class="menu" role="menu" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)">
       <button type="button" role="menuitem" @click="router.push(`/exams/${exam.id}/edit`)">
@@ -171,15 +171,25 @@ const remove = async () => {
   height: 44px;
   border: 0;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  color: var(--text-primary);
+  background: transparent;
+  color: inherit; /* 跟著卡片，照片上是白色 */
   font-size: 20px;
   cursor: pointer;
 }
 
 .trigger:hover,
 .trigger[aria-expanded='true'] {
-  background: var(--surface);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+/* 照片的右上角可能很亮，加一點陰影才看得清楚 */
+.photo .trigger i {
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.7));
+}
+
+.photo .trigger:hover,
+.photo .trigger[aria-expanded='true'] {
+  background: rgba(10, 20, 34, 0.5);
 }
 
 .menu {

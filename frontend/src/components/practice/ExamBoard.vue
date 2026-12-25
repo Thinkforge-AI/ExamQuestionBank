@@ -95,7 +95,7 @@
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
           <span>自訂考卷</span>
         </button>
-        <div v-for="exam in custom" :key="exam.id" class="own">
+        <div v-for="exam in custom" :key="exam.id" class="own" :class="{ photo: exam.photo }">
           <button type="button" class="card small" :class="{ photo: exam.photo }" @click="$emit('open', exam.id)">
             <CardPhoto v-if="exam.photo" :src="exam.photo" />
             <span class="card-title">{{ exam.title }}</span>
@@ -402,6 +402,10 @@ h2 {
 /* 自己的考卷，右上角是選單 */
 .own {
   position: relative;
+}
+
+.own.photo {
+  color: #fff;
 }
 
 .own .card-title {
