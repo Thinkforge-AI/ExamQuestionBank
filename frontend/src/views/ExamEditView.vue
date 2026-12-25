@@ -21,65 +21,9 @@
 
         <main class="columns">
             <!-- 挑題目 -->
-            <section v-show="!narrow || pane === 'search'" class="picker" aria-label="挑題目">
-                <div class="filters">
-                    <!-- 選擇題和申論題的作答方式、計分都不同，一份考卷只放一種 -->
-                    <div class="segments" role="group" aria-label="題型">
-                        <button v-for="type in QUESTION_TYPES" :key="type.key" type="button" :class="{ on: type.key === questionType }"
-                            :aria-pressed="type.key === questionType" :disabled="!!examType && type.key !== examType"
-                            :title="examType && type.key !== examType ? '一份考卷只能放一種題型' : undefined"
-                            @click="pickedType = type.key">{{ type.label }}</button>
-                    </div>
-                    <label class="search">
-                        <i class="bi bi-search" aria-hidden="true"></i>
-                        <input v-model="filters.search" type="search" placeholder="搜尋題目內容" aria-label="搜尋題目內容">
-                    </label>
-                    <select v-for="item in FACETS" :key="item.key" v-model="filters[item.key]" :aria-label="item.label"
-                        :class="{ on: filters[item.key] }">
-                        <option value="">全部{{ item.label }}</option>
-                        <option v-for="value in facets?.[item.options]" :key="value" :value="value">{{ value }}{{ item.unit }}</option>
-                    </select>
-                    <template v-if="!isCustom">
-                        <select v-if="questionType !== 'essay'" v-model="filters.difficulty" aria-label="難度" :class="{ on: filters.difficulty }">
-                            <option value="">全部難度</option>
-                            <option v-for="(label, key) in DIFFICULTIES" :key="key" :value="key">{{ label }}</option>
-                        </select>
-                        <div class="tags">
-                            <TagFilter v-model="filters.tags" :options="tagOptions" placeholder="標籤" />
-                            <select v-if="filters.tags.length > 1" v-model="filters.tag_mode" aria-label="標籤條件">
-                                <option value="or">符合任一標籤</option>
-                                <option value="and">符合全部標籤</option>
-                            </select>
-                        </div>
-                    </template>
-                </div>
-
-                <div class="results">
-                    <div class="results-head">
-                        <span aria-live="polite">{{ searchLoading && !results.length ? '載入中…' : `${totalCount} 題` }}</span>
-                        <button v-if="hasFilters" type="button" class="text-btn" @click="clearFilters">清除篩選</button>
-                        <button v-if="results.length" type="button" class="text-btn add-page" @click="togglePage">
-                            {{ pageAdded ? '移除本頁' : '加入本頁全部' }}
-                        </button>
-                    </div>
-                    <p v-if="searchError" class="empty" role="alert">題目載入失敗。<button type="button" class="text-btn" @click="runSearch(page)">再試一次</button></p>
-                    <p v-else-if="!searchLoading && !results.length" class="empty">找不到題目，換個篩選條件試試。</p>
-                    <ul v-else :class="{ stale: searchLoading }">
-                        <li v-for="item in results" :key="item.id" :class="{ added: addedIds.has(item.id) }">
-                            <button type="button" class="pick" :aria-pressed="addedIds.has(item.id)" @click="toggleQuestion(item)">
-                                <i class="tick bi" :class="addedIds.has(item.id) ? 'bi-check-lg' : 'bi-plus-lg'" aria-hidden="true"></i>
-                                <span class="text">
-                                    <span class="content">{{ item.content }}</span>
-                                    <span class="meta">{{ metaOf(item) }}</span>
-                                </span>
-                            </button>
-                            <button type="button" class="text-btn" @click="previewQuestion = item">看全文</button>
-                        </li>
-                    </ul>
-                    <PaginationControl v-if="paginationState.totalPages > 1" compact :pagination-state="paginationState" :current-page="page"
-                        :page-size="pageSize" :is-loading="searchLoading" @page-change="changePage" />
-                </div>
-            </section>
+            <QuestionPicker v-show="!narrow || pane === 'search'" v-model:type="pickedType" :locked-type="examType"
+                :added-ids="addedIds" :admin="!isCustom" @add="(items) => items.forEach(examStore.addQuestion)"
+                @remove="(ids) => ids.forEach(examStore.removeQuestion)" @preview="previewQuestion = $event" />
 
             <!-- 這份考卷 -->
             <section v-if="examInfo" v-show="!narrow || pane === 'exam'" class="exam" aria-label="這份考卷">
@@ -187,35 +131,21 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
 import VueDraggable from 'vuedraggable'
 
 import { questionApi } from '@/api/test/question'
 import { useExamStore } from '@/stores/test/exam'
-import { useQuestionStore } from '@/stores/test/question'
-import questionService from '@/services/questionService'
-import tagService from '@/services/tagService'
 import BatchScoreEditor from '@/components/BatchScoreEditor.vue'
 import QuestionPreviewModal from '@/components/QuestionPreviewModal.vue'
-import PaginationControl from '@/components/common/PaginationControl.vue'
-import TagFilter from '@/components/common/TagFilter.vue'
+import QuestionPicker from '@/components/practice/QuestionPicker.vue'
 
-const QUESTION_TYPES = [{ key: 'multipleChoice', label: '選擇題' }, { key: 'essay', label: '申論題' }]
 const DIFFICULTIES = { easy: '簡單', normal: '普通', hard: '困難', insane: '地獄' }
-const FACETS = [
-    { key: 'category', label: '類科', options: 'categories' },
-    { key: 'subject', label: '科目', options: 'subjects' },
-    { key: 'year', label: '年度', options: 'years', unit: ' 年' }
-]
 
 const route = useRoute()
 const router = useRouter()
 const examStore = useExamStore()
-const questionStore = useQuestionStore()
 const { examInfo, examQuestions, hasChanges, questionChanges, unsavedSummary } = storeToRefs(examStore)
-const {
-    questions: results, loading: searchLoading, error: searchError, totalCount, page, pageSize, paginationState
-} = storeToRefs(questionStore)
 
 // 管理員的考卷和使用者的自訂考卷共用這一頁：管理員多了分數、標籤和統計，自訂考卷多了直接作答
 const isCustom = computed(() => !route.path.startsWith('/admin'))
@@ -234,78 +164,7 @@ watch(examType, (type) => { if (type) pickedType.value = type })
 
 const showPoints = computed(() => !isCustom.value && questionType.value !== 'essay')
 
-// ---- 挑題目 ---------------------------------------------------------------
-const emptyFilters = () => ({ category: '', subject: '', year: '', difficulty: '', search: '', tags: [], tag_mode: 'or' })
-const filters = ref(emptyFilters())
-const hasFilters = computed(() => Object.entries(filters.value).some(([key, value]) => key !== 'tag_mode' && value.length !== 0))
-const clearFilters = () => { filters.value = emptyFilters() }
-
-const facets = ref(null)
-const loadFacets = async (type) => {
-    facets.value = null
-    try {
-        const result = await questionService.getFacets(type)
-        if (type === questionType.value) facets.value = result
-    } catch (err) {
-        console.error('載入篩選選項失敗:', err)
-    }
-}
-
-const tagOptions = ref([])
-const loadTags = async () => {
-    try {
-        const { data } = await tagService.getTags({ limit: 200 })
-        tagOptions.value = Array.isArray(data) ? data : data?.results || []
-    } catch (err) {
-        console.error('載入標籤失敗:', err)
-    }
-}
-
-const runSearch = (target = 1) => {
-    const { search, tags, ...rest } = filters.value
-    questionStore.setFilters({
-        category: rest.category || null,
-        subject: rest.subject || null,
-        year: rest.year || null,
-        difficulty: rest.difficulty || null,
-        tag_mode: rest.tag_mode,
-        type: questionType.value,
-        keyword: search.trim() || null,
-        tag_ids: tags.length ? tags.map((tag) => tag.id) : null
-    })
-    return questionStore.goToPage(target).catch((err) => console.error('搜尋題目失敗:', err))
-}
-const changePage = async (target) => {
-    await runSearch(target)
-    window.scrollTo({ top: 0 })
-}
-
-// 換題型要重選篩選；選單一選就更新，打字停下來才找
-watch(questionType, (type) => {
-    filters.value = { ...emptyFilters(), search: filters.value.search }
-    loadFacets(type)
-})
-const searchKey = computed(() => {
-    const { search, ...rest } = filters.value
-    return JSON.stringify([questionType.value, rest])
-})
-watch(searchKey, () => runSearch())
-watchDebounced(() => filters.value.search.trim(), () => runSearch(), { debounce: 300 })
-
-const metaOf = ({ subject, year, category }) => [subject, year && `${year} 年`, category].filter(Boolean).join('　')
-
 const addedIds = computed(() => new Set(examQuestions.value.map((question) => question.id)))
-const toggleQuestion = (item) => {
-    if (addedIds.value.has(item.id)) examStore.removeQuestion(item.id)
-    else examStore.addQuestion(item)
-}
-const pageAdded = computed(() => results.value.every((item) => addedIds.value.has(item.id)))
-const togglePage = () => {
-    const items = [...results.value]
-    if (pageAdded.value) items.forEach((item) => examStore.removeQuestion(item.id))
-    else items.forEach((item) => examStore.addQuestion(item))
-}
-
 const previewQuestion = ref(null)
 
 // ---- 這份考卷 -------------------------------------------------------------
@@ -343,7 +202,6 @@ const difficultySummary = computed(() => Object.entries(DIFFICULTIES)
 // ---- 載入和儲存 -----------------------------------------------------------
 onMounted(async () => {
     window.addEventListener('beforeunload', beforeUnloadHandler)
-    if (!isCustom.value) loadTags()
     const examId = Number(route.params.id)
     if (examId) {
         try {
@@ -361,12 +219,9 @@ onMounted(async () => {
         await preloadQuestions(route.query.preload_questions)
         if (examQuestions.value.length) pane.value = 'exam'
     }
-    if (!facets.value) loadFacets(questionType.value)
-    runSearch()
 })
 onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', beforeUnloadHandler)
-    questionStore.resetFilters()
 })
 
 // A new exam can open with questions already picked (隨機模擬考, 練習模式),
@@ -573,53 +428,6 @@ h1 {
     cursor: not-allowed;
 }
 
-/* ---- 挑題目 ---- */
-.filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.search {
-    position: relative;
-    flex: 1 1 180px;
-}
-
-.search i {
-    position: absolute;
-    top: 50%;
-    left: 12px;
-    transform: translateY(-50%);
-    color: var(--text-secondary);
-}
-
-.search input[type='search'] {
-    padding-left: 38px;
-}
-
-.filters select {
-    flex: 0 1 132px;
-    min-width: 0;
-}
-
-.filters select.on {
-    border-color: var(--primary);
-    color: var(--primary-text);
-}
-
-.tags :deep(.multiselect__tags) {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-}
-
-.tags {
-    display: flex;
-    flex: 1 1 200px;
-    gap: 8px;
-}
-
 input:not([type='checkbox']),
 select,
 textarea {
@@ -641,25 +449,10 @@ textarea {
     resize: vertical;
 }
 
-.results,
 .exam {
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--surface);
-}
-
-.results-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 48px;
-    padding: 0 16px;
-    color: var(--text-secondary);
-    font-size: 15px;
-}
-
-.add-page {
-    margin-left: auto;
 }
 
 .text-btn {
@@ -682,66 +475,10 @@ textarea {
     color: var(--danger);
 }
 
-ul,
 ol {
     margin: 0;
     padding: 0;
     list-style: none;
-}
-
-.stale {
-    opacity: 0.55;
-}
-
-.results li {
-    display: flex;
-    align-items: center;
-    padding-right: 10px;
-    border-top: 1px solid var(--border);
-}
-
-.results li:hover {
-    background: var(--bg-page);
-}
-
-.results li.added {
-    background: var(--primary-soft);
-}
-
-.pick {
-    display: flex;
-    flex: 1;
-    gap: 14px;
-    min-width: 0;
-    padding: 14px 8px 14px 16px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-
-.tick {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 26px;
-    height: 26px;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    color: var(--text-secondary);
-    font-size: 14px;
-}
-
-.added .tick {
-    border-color: var(--primary);
-    background: var(--primary);
-    color: var(--on-primary);
-}
-
-.text {
-    min-width: 0;
 }
 
 .content {
@@ -752,19 +489,6 @@ ol {
     font-size: 16px;
     line-height: 1.6;
     overflow-wrap: anywhere;
-}
-
-.meta {
-    display: block;
-    margin-top: 4px;
-    color: var(--text-secondary);
-    font-size: 14px;
-}
-
-.results :deep(.pagination-wrapper) {
-    margin: 0;
-    padding: 12px;
-    border-top: 1px solid var(--border);
 }
 
 .empty {
@@ -1110,23 +834,6 @@ ol .points {
     .exam {
         position: static;
         max-height: none;
-    }
-
-    .filters .segments {
-        flex: 1 1 100%;
-    }
-
-    .filters .segments button {
-        flex: 1;
-    }
-
-    .search {
-        flex-basis: 100%;
-    }
-
-    .filters > select {
-        flex: 1 1 90px;
-        padding: 0 8px;
     }
 }
 </style>

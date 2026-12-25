@@ -4,6 +4,7 @@
  */
 import { supabase } from '@/lib/supabase'
 import { QuestionModel } from '@/models/Question'
+import { groupByPaper } from '@/lib/questionPapers'
 
 const toQuestionModel = (raw) => {
   if (!raw || typeof raw !== 'object') return null
@@ -23,18 +24,19 @@ const toIdList = (tags) => {
   return ids.length ? ids : null
 }
 
-// 資料庫一次最多回 1000 列，分批讀完
-const readAllQuestions = async (columns, type) => {
+// 資料庫一次最多回 1000 列，分批讀完。build 每次要回傳一個排好順序的新查詢
+const readAll = async (build) => {
   const PAGE = 1000
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from('question')
-      .select(columns).eq('type', type).order('id').range(from, from + PAGE - 1)
+    const { data, error } = await build().range(from, from + PAGE - 1)
     if (error) throw new Error(error.message)
     rows.push(...data)
     if (data.length < PAGE) return rows
   }
 }
+
+const chunk = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
 
 const questionService = {
   // Get questions with filters
@@ -61,15 +63,41 @@ const questionService = {
     return { data }
   },
 
-  // 這種題型實際有的科目、類科和年度，給篩選選單用。沒登入時讀不到，會拿到空的清單
-  async getFacets(type = 'multipleChoice') {
-    const rows = await readAllQuestions('subject, category, year', type)
-    const distinct = (key) => [...new Set(rows.map((row) => row[key]).filter(Boolean))]
-    return {
-      subjects: distinct('subject').sort(),
-      categories: distinct('category').sort(),
-      years: distinct('year').sort((a, b) => b - a)
-    }
+  // 某種題型的所有題目，依歷屆考卷分組。只有篩選用的欄位，題目內容用 getContents 另外拿
+  async getPapers(type) {
+    const [questions, exams, links] = await Promise.all([
+      readAll(() => supabase.from('question').select('id, type, subject, category, year, difficulty, source').eq('type', type).order('id')),
+      type === 'essay' ? [] : readAll(() => supabase.from('exam').select('id, name').eq('publish', true).order('id')),
+      type === 'essay' ? [] : readAll(() => supabase.from('exam_question')
+        .select('exam_id, question_id, order, exam!inner(publish)').eq('exam.publish', true).order('id'))
+    ])
+    return groupByPaper(questions, exams, links)
+  },
+
+  async getContents(ids) {
+    const parts = await Promise.all(chunk(ids, 100).map(async (part) => {
+      const { data, error } = await supabase.from('question')
+        .select('id, content, explanation, type, difficulty, subject, category, year, source, options:question_option(id, content, is_correct, order)')
+        .in('id', part)
+      if (error) throw new Error(error.message)
+      return data
+    }))
+    return parts.flat().map((question) => ({ ...question, options: [...question.options].sort((a, b) => a.order - b.order) }))
+  },
+
+  // 內容有關鍵字、又有指定標籤的題目 id
+  async findIds({ type, keyword, tagIds = [], tagMode = 'or' }) {
+    const [byKeyword, byTag] = await Promise.all([
+      keyword && readAll(() => supabase.from('question').select('id').eq('type', type)
+        .ilike('content', `%${keyword.replace(/[\\%_]/g, '\\$&')}%`).order('id')),
+      tagIds.length && readAll(() => supabase.from('question_tag').select('question_id, tag_id').in('tag_id', tagIds)
+        .order('question_id').order('tag_id'))
+    ])
+    const counts = new Map()
+    for (const { question_id: id } of byTag || []) counts.set(id, (counts.get(id) || 0) + 1)
+    const tagged = new Set([...counts].filter(([, count]) => tagMode !== 'and' || count === tagIds.length).map(([id]) => id))
+    if (!byKeyword) return tagged
+    return new Set(byKeyword.map(({ id }) => id).filter((id) => !byTag || tagged.has(id)))
   },
 
   // Get single question detail
