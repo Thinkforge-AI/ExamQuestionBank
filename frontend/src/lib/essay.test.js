@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countWords, groupPapers, parseEssaySource, splitReference } from './essay'
-import { partPoints, toGrade } from '../../../supabase/functions/essay-grade/grading.ts'
+import { buildMessages, partPoints, toGrade, toLawRefs } from '../../../supabase/functions/essay-grade/grading.ts'
 
 const LAW = '115年 司法官、律師第二試-刑法與刑事訴訟法'
 const Q = [2, 1].map((number) => ({ id: number, source: `${LAW} 第${number}題（100分）` }))
@@ -39,6 +39,21 @@ describe('閱卷', () => {
     const { score, feedback } = toGrade(reply([50, -3, 20]), content)
     expect(score).toBe(65)
     expect(feedback.parts.map((part) => part.max)).toEqual([45, 20, 35])
+  })
+
+  it('把 AI 列的條文整理成資料庫的寫法，簡稱換全名、去掉重複', () => {
+    const articles = [['刑法', '320'], ['中華民國刑法', '第 320 條'], ['民法', '1030-1'], ['民法', '第 1030 條之 1'], ['公司法', '不確定']]
+      .map(([law, article]) => ({ law, article }))
+    expect(toLawRefs(JSON.stringify({ articles }))).toEqual([
+      { law: '中華民國刑法', article: '第 320 條' }, { law: '民法', article: '第 1030-1 條' }
+    ])
+  })
+
+  it('查到的條文和查不到的條號都交給 AI', () => {
+    const [, { content: message }] = buildMessages({ content, subject: '刑法' }, '作答',
+      [{ law: '民法', article: '第 767 條', content: '所有人對於無權占有' }], [{ law: '民法', article: '第 9999 條' }])
+    expect(message).toContain('民法第 767 條\n所有人對於無權占有')
+    expect(message).toContain('<unverified>民法第 9999 條</unverified>')
   })
 
   it('小題數量不對就不給分數', () => expect(() => toGrade(reply([10]), content)).toThrow())

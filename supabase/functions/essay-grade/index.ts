@@ -3,13 +3,15 @@
 // @ts-ignore - Deno imports
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { buildMessages, partPoints, responseFormat, toGrade } from './grading.ts'
+import {
+  buildLookupMessages, buildMessages, gradeFormat, isComposition, lookupFormat, partPoints, toGrade, toLawRefs, type Law
+} from './grading.ts'
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'
 // 帳號不能用第一個模型時（403、404），改用其他功能本來就在用的那個
 const MODELS = [
-  { model: Deno.env.get('ESSAY_GRADE_MODEL') || 'gpt-6.1-terra', reasoning_effort: 'medium' },
-  { model: 'gpt-4o-mini' }
+  { model: Deno.env.get('ESSAY_GRADE_MODEL') || 'gpt-6.1-terra', reasoning: true },
+  { model: 'gpt-4o-mini', reasoning: false }
 ]
 const DAILY_LIMIT = 20
 const MIN_LENGTH = 30
@@ -18,20 +20,41 @@ const MAX_LENGTH = 10000
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
-const askAI = async (messages: unknown) => {
+const askAI = async (messages: unknown, response_format: unknown, effort: string) => {
   let detail = ''
-  for (const options of MODELS) {
+  for (const { model, reasoning } of MODELS) {
     const response = await fetch(OPENAI_API_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...options, messages, response_format: responseFormat }),
-      signal: AbortSignal.timeout(130_000)
+      body: JSON.stringify({ model, messages, response_format, ...(reasoning && { reasoning_effort: effort }) }),
+      signal: AbortSignal.timeout(effort === 'low' ? 30_000 : 100_000)
     })
-    if (response.ok) return { model: options.model, content: (await response.json()).choices[0].message.content }
-    detail = `${options.model} ${response.status} ${await response.text()}`
+    if (response.ok) return { model, content: (await response.json()).choices[0].message.content }
+    detail = `${model} ${response.status} ${await response.text()}`
     if (![403, 404].includes(response.status)) break
   }
   throw new Error(`OpenAI: ${detail}`)
+}
+
+// 先請 AI 列出要對照的條文，再從資料庫拿原文。查不到就照樣閱卷，只是沒有條文可以對照
+// deno-lint-ignore no-explicit-any
+const findLaws = async (admin: any, question: { content: string; subject: string | null }, answer: string) => {
+  try {
+    const { content } = await askAI(buildLookupMessages(question, answer), lookupFormat, 'low')
+    const refs = toLawRefs(content)
+    const { data, error } = await admin.rpc('get_law_articles', {
+      p_laws: refs.map((ref) => ref.law), p_articles: refs.map((ref) => ref.article)
+    })
+    if (error) throw error
+    const found = new Map((data as Law[]).map((row) => [row.law + row.article, row]))
+    return {
+      laws: refs.flatMap((ref) => found.get(ref.law + ref.article) ?? []),
+      missing: refs.filter((ref) => !found.has(ref.law + ref.article))
+    }
+  } catch (error) {
+    console.error('[essay-grade] laws:', (error as Error)?.message)
+    return { laws: [], missing: [] }
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -71,9 +94,10 @@ Deno.serve(async (req: Request) => {
       return json({ error: `24 小時內最多閱卷 ${DAILY_LIMIT} 次，請晚點再試` }, 429)
     }
 
-    const { model, content } = await askAI(buildMessages(question!, answer))
+    const { laws, missing } = isComposition(question!) ? { laws: [], missing: [] } : await findLaws(admin, question!, answer)
+    const { model, content } = await askAI(buildMessages(question!, answer, laws, missing), gradeFormat, 'medium')
     const { data: grade, error } = await admin.from('essay_grade')
-      .update({ ...toGrade(content, question!.content), model }).eq('id', row.id)
+      .update({ ...toGrade(content, question!.content, laws), model }).eq('id', row.id)
       .select('id, question_id, answer, score, max_score, feedback, created_at').single()
     if (error) throw error
     return json(grade)

@@ -4,7 +4,7 @@
       <p class="score"><strong>{{ Number(grade.score) }}</strong> / {{ Number(grade.max_score) }} 分</p>
       <slot />
     </header>
-    <p class="note">AI 評的分數，僅供參考。官方沒有公布參考答案，引用的條文請自己再查一次。<template v-if="changed">這是修改前那份作答的結果。</template></p>
+    <p class="note">AI 評的分數，僅供參考。官方沒有公布參考答案，條文以題目附的和官方版本為準。<template v-if="changed">這是修改前那份作答的結果。</template></p>
     <p class="summary">{{ feedback.summary }}</p>
 
     <article v-for="(part, index) in feedback.parts" :key="index">
@@ -30,6 +30,15 @@
         <li v-for="(item, index) in feedback.improve" :key="index">{{ item }}</li>
       </ol>
     </template>
+
+    <details v-if="feedback.laws?.length" class="laws">
+      <summary>這次對照的 {{ feedback.laws.length }} 條條文</summary>
+      <p class="note">來自網站的法規資料庫，可能不是最新版，也可能和考試當年的版本不同。</p>
+      <div v-for="item in feedback.laws" :key="item.law + item.article">
+        <h4>{{ item.law }}{{ item.article }}</h4>
+        <p>{{ item.content }}</p>
+      </div>
+    </details>
   </section>
 </template>
 
@@ -164,6 +173,18 @@ summary {
   color: var(--primary-text);
   font-weight: 600;
   cursor: pointer;
+}
+
+.laws {
+  margin-top: 20px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.laws h4 {
+  margin: 14px 0 2px;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 ol {
