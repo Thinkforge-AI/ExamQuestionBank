@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysUntil, FORGOT, inDays, isDue, nextInterval, REMEMBERED, statusOf } from './flashcards'
+import { daysUntil, FORGOT, inDays, isDue, nextInterval, REMEMBERED, shuffled, statusOf } from './flashcards'
 
 describe('flashcards', () => {
   it('matches the intervals the database will set', () => {
@@ -19,6 +19,12 @@ describe('flashcards', () => {
   it('describes dates by how far away they are', () => {
     expect(daysUntil('2027-01-01', '2026-12-25')).toBe(7)
     expect([-3, 0, 1, 7].map(inDays)).toEqual(['今天', '今天', '明天', '7 天後'])
+  })
+
+  it('shuffles a copy without losing cards', () => {
+    const list = [1, 2, 3, 4, 5]
+    expect([...shuffled(list)].sort()).toEqual(list)
+    expect(list).toEqual([1, 2, 3, 4, 5])
   })
 
   it('counts new cards as learning', () => {

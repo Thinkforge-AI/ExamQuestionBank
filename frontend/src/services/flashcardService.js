@@ -87,6 +87,14 @@ const flashcardService = {
         return data
     },
 
+    // 改下次複習的日期，其他進度不動
+    async reschedule(ids, date) {
+        for (let i = 0; i < ids.length; i += 100) {
+            const { error } = await supabase.from('flashcard').update({ next_review_date: date }).in('id', ids.slice(i, i + 100))
+            if (error) throw new Error(error.message)
+        }
+    },
+
     async deleteFlashcards(ids) {
         for (let i = 0; i < ids.length; i += 100) {
             const { error } = await supabase.from('flashcard').delete().in('id', ids.slice(i, i + 100))

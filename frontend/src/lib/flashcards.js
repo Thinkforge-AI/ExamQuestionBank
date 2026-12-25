@@ -18,6 +18,16 @@ export const nextInterval = (card, rating) => {
   return Math.round(card.interval_days * card.ease_factor)
 }
 
+// 複習時打散順序，才不會靠前後的題目記答案
+export const shuffled = (list) => {
+  const result = [...list]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
 export const STATUSES = [
   { key: 'learning', label: '學習中' },
   { key: 'review', label: '複習中' },

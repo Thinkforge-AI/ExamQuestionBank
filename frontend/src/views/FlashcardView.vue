@@ -3,7 +3,11 @@
     @practice="(list) => start(list, true)" />
 
   <div v-else class="page">
-    <h1>快閃卡</h1>
+    <header v-if="opened" class="page-head">
+      <RouterLink class="back" to="/flashcard" aria-label="回到快閃卡" title="回到快閃卡"><i class="bi bi-arrow-left" aria-hidden="true"></i></RouterLink>
+      <h1>{{ opened }}</h1>
+    </header>
+    <h1 v-else>快閃卡</h1>
 
     <p v-if="loading" class="note" role="status">載入中…</p>
     <div v-else-if="failed" class="note">
@@ -21,44 +25,57 @@
     </div>
 
     <template v-else>
-      <!-- 今天的一疊 -->
-      <section class="today" :class="[`left-${Math.min(2, dueCards.length - 1)}`, { photo }]">
-        <div class="top-card">
-          <CardPhoto v-if="photo" :src="photo" />
-          <h2>{{ dueCards.length ? `今天要複習 ${dueCards.length} 張` : '今天的都複習完了' }}</h2>
-          <p>{{ dueCards.length ? `一共 ${cards.length} 張，已掌握 ${counts.mastered} 張` : `${inDays(nextBatch.days)}有 ${nextBatch.count} 張要複習` }}</p>
-          <button v-if="dueCards.length" type="button" class="main" @click="start(dueCards)">開始複習</button>
-          <button v-else type="button" class="main" @click="start(cards, true)">先練習全部</button>
+      <template v-if="!opened">
+        <div class="desk">
+          <section ref="pileEl" class="today" :class="[`left-${Math.min(2, dueCards.length - 1)}`, { photo }]" aria-label="今天的牌堆">
+            <div class="top-card">
+              <CardPhoto v-if="photo" :src="photo" />
+              <h2>{{ dueCards.length ? `今天要複習 ${dueCards.length} 張` : '今天的都複習完了' }}</h2>
+              <p>{{ dueCards.length ? `一共 ${cards.length} 張，已掌握 ${mastered} 張` : `${inDays(nextBatch.days)}有 ${nextBatch.count} 張要複習` }}</p>
+              <button v-if="dueCards.length" type="button" class="main" @click="start(shuffled(dueCards))">開始複習</button>
+              <button v-else type="button" class="main" @click="start(shuffled(cards), true)">先練習全部</button>
+            </div>
+          </section>
+          <!-- 只有滑鼠能拖，觸控裝置不顯示，改用卡片上的按鈕 -->
+          <div ref="dropEl" class="drop" :class="{ ready: drag, over: drag?.over }" aria-hidden="true">
+            <i class="bi bi-shuffle"></i>
+            <p>{{ drag?.over ? '放開就洗進今天的牌堆' : '把下面的卡片拖到這裡，今天一起複習' }}</p>
+          </div>
         </div>
-      </section>
 
-      <section>
+        <section>
+          <header class="list-head">
+            <h2>我的卡片</h2>
+            <RouterLink class="text" :to="{ query: { subject: ALL } }">看全部 {{ cards.length }} 張</RouterLink>
+          </header>
+          <div class="mine">
+            <SubjectStack v-model:active="activeDeck" :decks="decks" @grab="(e, deck) => grab(e, deckItem(deck))"
+              @add="(deck, e) => addToday(deckItem(deck), pointOf(e))" @open="openDeck" @practice="(deck) => start(deck.cards, true)" />
+            <SubjectCards v-if="frontDeck" :deck="frontDeck" @grab="(e, card) => grab(e, cardItem(card))"
+              @add="(card, e) => addToday(cardItem(card), pointOf(e))" @open="openDeck(frontDeck)" @practice="(card) => start(from(frontDeck.cards, card), true)" />
+          </div>
+        </section>
+      </template>
+
+      <section v-else>
         <header class="list-head">
-          <h2>我的卡片</h2>
-          <button type="button" class="text" @click="toggleSelecting">{{ selecting ? '完成' : '選取' }}</button>
-          <button v-if="!selecting" type="button" class="outline" :disabled="!shown.length" @click="start(shown, true)">練習這 {{ shown.length }} 張</button>
-        </header>
-
-        <div class="filters">
           <div class="statuses" role="group" aria-label="狀態">
             <button v-for="option in statusOptions" :key="option.key" type="button" :class="{ on: status === option.key }"
               :aria-pressed="status === option.key" @click="setStatus(option.key)">{{ option.label }} {{ option.count }}</button>
           </div>
-          <select v-if="subjects.length > 1" v-model="subject" aria-label="科目" @change="resetList">
-            <option value="">全部科目</option>
-            <option v-for="name in subjects" :key="name">{{ name }}</option>
-          </select>
-        </div>
+          <button type="button" class="text" @click="toggleSelecting">{{ selecting ? '完成' : '選取' }}</button>
+          <button v-if="!selecting" type="button" class="outline" :disabled="!shown.length" @click="start(shown, true)">練習這 {{ shown.length }} 張</button>
+        </header>
 
         <p v-if="!shown.length" class="note">沒有符合的卡片。</p>
         <ul v-else class="list">
-          <li v-for="(card, i) in shown.slice(0, limit)" :key="card.id" :class="{ picked: selected.has(card.id) }">
+          <li v-for="card in shown.slice(0, limit)" :key="card.id" :class="{ picked: selected.has(card.id) }">
             <label v-if="selecting" class="row">
               <input type="checkbox" :checked="selected.has(card.id)" @change="toggle(card.id)">
               <CardRow :card="card" />
             </label>
             <template v-else>
-              <button type="button" class="row" @click="start([...shown.slice(i), ...shown.slice(0, i)], true)"><CardRow :card="card" /></button>
+              <button type="button" class="row" @click="start(from(shown, card), true)"><CardRow :card="card" /></button>
               <button type="button" class="remove" aria-label="刪除這張" title="刪除" @click="askDelete([card.id])">
                 <i class="bi bi-trash" aria-hidden="true"></i>
               </button>
@@ -76,6 +93,17 @@
       </div>
     </template>
 
+    <!-- 跟著游標的卡片 -->
+    <div v-if="drag" class="ghost" :class="{ over: drag.over, many: drag.item.cards.length > 1 }" :style="{ left: `${drag.x}px`, top: `${drag.y}px` }" aria-hidden="true">
+      <strong>{{ drag.item.title }}</strong>
+      <span v-if="drag.item.cards.length > 1">{{ drag.item.cards.length }} 張</span>
+    </div>
+
+    <div v-if="notice" class="notice" role="status">
+      <span>{{ notice.text }}</span>
+      <button v-if="notice.undo" type="button" class="text" @click="notice.undo()">復原</button>
+    </div>
+
     <AppDialog v-if="deleting" :title="deleting.length > 1 ? `刪除 ${deleting.length} 張快閃卡？` : '刪除這張快閃卡？'" :error="deleteError"
       alert @close="closeDelete">
       <p>複習進度會一起刪掉，不能復原。題目本身還留在題庫。</p>
@@ -88,16 +116,26 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppDialog from '@/components/common/AppDialog.vue'
 import CardPhoto from '@/components/common/CardPhoto.vue'
 import CardRow from '@/components/flashcard/CardRow.vue'
 import FlashcardSession from '@/components/flashcard/FlashcardSession.vue'
+import SubjectCards from '@/components/flashcard/SubjectCards.vue'
+import SubjectStack from '@/components/flashcard/SubjectStack.vue'
+import { useCardDrag } from '@/composables/useCardDrag'
 import flashcardService from '@/services/flashcardService'
 import { examPhoto } from '@/lib/examName'
-import { daysUntil, inDays, isDue, STATUSES, statusOf } from '@/lib/flashcards'
+import { daysUntil, inDays, isDue, shuffled, STATUSES, statusOf, today } from '@/lib/flashcards'
+import { shuffleInto } from '@/lib/shuffleInto'
 
 const PAGE = 20
+const ALL = '全部卡片'
+const OTHER = '其他'
+
+const route = useRoute()
+const router = useRouter()
 
 const cards = ref([])
 const loading = ref(true)
@@ -117,9 +155,7 @@ const load = async () => {
 onMounted(load)
 
 const dueCards = computed(() => cards.value.filter((card) => isDue(card)))
-const counts = computed(() => Object.fromEntries(
-  STATUSES.map(({ key }) => [key, cards.value.filter((card) => statusOf(card) === key).length])
-))
+const mastered = computed(() => cards.value.filter((card) => statusOf(card) === 'mastered').length)
 // 今天沒有要複習的時候，告訴他下一次是什麼時候。卡片已經照日期排好
 const nextBatch = computed(() => {
   const date = cards.value[0].next_review_date
@@ -130,17 +166,39 @@ const photo = computed(() => {
   return examPhoto(category || '', year || 0)
 })
 
+// 一科一疊。順序不看今天要複習幾張，洗牌的時候才不會跳來跳去
+const subjectOf = ({ question }) => question.subject || OTHER
+const decks = computed(() => {
+  const groups = new Map()
+  for (const card of cards.value) groups.set(subjectOf(card), [...(groups.get(subjectOf(card)) || []), card])
+  return [...groups].map(([name, list]) => ({ name, cards: list, due: list.filter((card) => isDue(card)).length }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'))
+    // 同類科的照片輪流用，相鄰的才不會一樣
+    .map((deck, i) => ({ ...deck, photo: examPhoto(deck.cards[0].question.category || '', i) }))
+})
+const activeDeck = ref(0)
+const frontDeck = computed(() => decks.value[activeDeck.value])
+const openDeck = (deck) => router.push({ query: { subject: deck.name } })
+// 從這一張開始，繞一圈看完
+const from = (list, card) => {
+  const i = list.indexOf(card)
+  return [...list.slice(i), ...list.slice(0, i)]
+}
+
+// 網址記著打開哪一科，瀏覽器的上一頁才能用
+const opened = computed(() => {
+  const name = route.query.subject
+  return name === ALL || decks.value.some((deck) => deck.name === name) ? name : ''
+})
+const inSubject = computed(() => (opened.value === ALL ? cards.value : cards.value.filter((card) => subjectOf(card) === opened.value)))
+
 const status = ref('all')
-const subject = ref('')
 const limit = ref(PAGE)
 const statusOptions = computed(() => [
-  { key: 'all', label: '全部', count: cards.value.length },
-  ...STATUSES.map((option) => ({ ...option, count: counts.value[option.key] }))
+  { key: 'all', label: '全部', count: inSubject.value.length },
+  ...STATUSES.map((option) => ({ ...option, count: inSubject.value.filter((card) => statusOf(card) === option.key).length }))
 ])
-const subjects = computed(() => [...new Set(cards.value.map(({ question }) => question.subject).filter(Boolean))])
-const shown = computed(() => cards.value.filter((card) =>
-  (status.value === 'all' || statusOf(card) === status.value) && (!subject.value || card.question.subject === subject.value)
-))
+const shown = computed(() => inSubject.value.filter((card) => status.value === 'all' || statusOf(card) === status.value))
 // 換篩選就取消選取，才不會刪到看不見的卡片
 const resetList = () => {
   limit.value = PAGE
@@ -168,11 +226,18 @@ const toggleAll = () => {
   selected.value = new Set(allSelected.value ? [] : shown.value.map(({ id }) => id))
 }
 
+watch(opened, () => {
+  setStatus('all')
+  selecting.value = false
+  window.scrollTo({ top: 0 })
+})
+
 const session = ref(null)
 let sessions = 0
 let reviewed = false // 複習過就要重新載入日期，就算後來又接著練習忘記的
 const start = (list, practice = false) => {
   reviewed ||= !practice
+  notice.value = null // 複習過就不能再復原日期
   session.value = { key: ++sessions, cards: [...list], practice }
 }
 const exit = () => {
@@ -180,6 +245,66 @@ const exit = () => {
   if (reviewed) load()
   reviewed = false
 }
+
+// 把卡片洗進今天的牌堆：下次複習改成今天，明天再來也還在
+const pileEl = ref(null)
+const dropEl = ref(null)
+const notice = ref(null)
+let noticeTimer = 0
+const notify = (text, undo) => {
+  clearTimeout(noticeTimer)
+  notice.value = { text, undo }
+  noticeTimer = setTimeout(() => { notice.value = null }, 7000)
+}
+onUnmounted(() => clearTimeout(noticeTimer))
+
+const deckItem = (deck) => ({ title: deck.name, cards: deck.cards, photo: deck.photo })
+const cardItem = (card) => ({ title: card.question.content, cards: [card], photo: frontDeck.value.photo })
+const pointOf = (e) => {
+  const { left, top, width, height } = e.currentTarget?.getBoundingClientRect() || e.target.getBoundingClientRect()
+  return { x: left + width / 2, y: top + height / 2 }
+}
+
+const setDates = (dates) => {
+  cards.value = cards.value.map((card) => (dates.has(card.id) ? { ...card, next_review_date: dates.get(card.id) } : card))
+}
+const addToday = async ({ cards: list, photo: image }, point) => {
+  const added = list.filter((card) => !isDue(card))
+  if (!added.length) {
+    notify('已經在今天的牌堆裡了')
+    return
+  }
+  const old = new Map(added.map(({ id, next_review_date: date }) => [id, date]))
+  try {
+    await Promise.all([
+      flashcardService.reschedule([...old.keys()], today()),
+      shuffleInto(pileEl.value, point, { count: added.length, photo: image })
+    ])
+    setDates(new Map(added.map(({ id }) => [id, today()])))
+    notify(`${added.length} 張洗進今天的牌堆`, () => undoAdd(old))
+  } catch (e) {
+    console.error('加進今天失敗:', e)
+    notify('沒有加進去，請再試一次')
+  }
+}
+const undoAdd = async (old) => {
+  notice.value = null
+  const byDate = new Map([...new Set(old.values())].map((date) => [date, [...old.keys()].filter((id) => old.get(id) === date)]))
+  try {
+    await Promise.all([...byDate].map(([date, ids]) => flashcardService.reschedule(ids, date)))
+    setDates(old)
+  } catch (e) {
+    console.error('復原失敗:', e)
+    notify('沒有復原，請再試一次', () => undoAdd(old))
+  }
+}
+
+// 牌堆本身也收，不用瞄準右邊那一格
+const isOver = (x, y) => [dropEl.value, pileEl.value].some((el) => {
+  const box = el?.getBoundingClientRect()
+  return box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+})
+const { drag, start: grab } = useCardDrag({ isOver, onDrop: addToday })
 
 const deleting = ref(null)
 const deleteError = ref('')
@@ -198,7 +323,7 @@ const remove = async () => {
   try {
     await flashcardService.deleteFlashcards([...ids])
     cards.value = cards.value.filter(({ id }) => !ids.has(id))
-    if (!subjects.value.includes(subject.value)) subject.value = ''
+    activeDeck.value = Math.max(0, Math.min(activeDeck.value, decks.value.length - 1))
     selected.value = new Set()
     selecting.value = false
     deleting.value = null
@@ -232,7 +357,6 @@ h2 {
 }
 
 button,
-select,
 .outline {
   font: inherit;
   font-size: 15px;
@@ -299,11 +423,141 @@ button:disabled {
   font-weight: 600;
 }
 
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.back {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 20px;
+}
+
+.back:hover {
+  background: var(--surface-hover);
+}
+
+/* 上面是今天的牌堆和放卡片的地方，下面是各科 */
+.desk,
+.mine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+}
+
+.desk {
+  margin-bottom: 52px;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--border);
+  border-radius: 20px;
+  color: var(--text-secondary);
+  font-size: 16px;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.drop i {
+  font-size: 26px;
+}
+
+.drop p {
+  margin: 0;
+}
+
+.drop.ready {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.drop.over {
+  background: var(--primary-soft);
+}
+
+.ghost {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 260px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  font-size: 15px;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-3deg);
+}
+
+.ghost.many {
+  box-shadow: 5px 5px 0 -1px var(--surface-hover), 6px 6px 0 -1px var(--border-strong), 0 16px 40px rgba(0, 0, 0, 0.3);
+}
+
+.ghost.over {
+  border-color: var(--primary);
+}
+
+.ghost strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice {
+  position: fixed;
+  z-index: 80;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+a.text {
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+a.text:hover {
+  text-decoration: underline;
+}
+
 /* 今天的一疊：和考卷頁的卡片同一種樣子，後面露出幾張代表還有幾張 */
 .today {
   position: relative;
-  max-width: 560px;
-  margin-bottom: 56px;
+  display: flex;
 }
 
 .today::before,
@@ -348,6 +602,7 @@ button:disabled {
   position: relative;
   z-index: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
@@ -406,21 +661,16 @@ button:disabled {
 
 .list-head {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.list-head h2 {
-  margin-right: auto;
-}
-
-.filters {
-  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  min-height: 44px;
   margin-bottom: 14px;
+}
+
+.list-head h2,
+.list-head .statuses {
+  margin-right: auto;
 }
 
 .statuses {
@@ -445,16 +695,6 @@ button:disabled {
   color: var(--text-primary);
   font-weight: 600;
   box-shadow: var(--shadow);
-}
-
-select {
-  max-width: 100%;
-  min-height: 48px;
-  padding: 0 36px 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background-color: var(--surface);
-  color: var(--text-primary);
 }
 
 .list {
@@ -560,6 +800,20 @@ li.picked {
   white-space: nowrap;
 }
 
+@media (max-width: 900px) {
+  .desk,
+  .mine {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (hover: none), (max-width: 900px) {
+  .drop {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .page {
     padding: 20px 16px 64px;
@@ -582,10 +836,6 @@ li.picked {
     flex: 1;
     padding: 0 4px;
     font-size: 14px;
-  }
-
-  select {
-    width: 100%;
   }
 
   .row {
