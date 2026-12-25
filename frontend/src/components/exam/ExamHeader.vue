@@ -1,9 +1,12 @@
 <template>
   <header class="exam-header" :class="{ photo }" role="banner" aria-label="考卷資訊">
     <CardPhoto v-if="photo" :src="photo" />
-    <button type="button" class="back" aria-label="返回" title="返回" @click="$emit('back')">
-      <i class="bi bi-arrow-left" aria-hidden="true"></i>
-    </button>
+    <div class="top">
+      <button type="button" class="back" aria-label="返回" title="返回" @click="$emit('back')">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </button>
+      <slot />
+    </div>
     <div class="exam-info">
       <p v-if="label" class="exam-label">{{ label }}</p>
       <h1 class="exam-title">{{ title || exam?.name || '載入考卷中…' }}</h1>
@@ -54,6 +57,13 @@ defineEmits(['back'])
   border-color: transparent;
   background: #1d2a3a;
   color: #fff;
+}
+
+.top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .back {

@@ -95,14 +95,19 @@
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
           <span>自訂考卷</span>
         </button>
-        <button v-for="exam in custom" :key="exam.id" type="button" class="card small" @click="$emit('open', exam.id)">
-          <span class="card-title">{{ exam.title }}</span>
-          <span class="card-foot">
-            <span>{{ exam.meta }}</span>
-            <span v-if="exam.progress">{{ exam.progress }}</span>
-            <i class="bi bi-arrow-right go" aria-hidden="true"></i>
-          </span>
-        </button>
+        <div v-for="exam in custom" :key="exam.id" class="own">
+          <button type="button" class="card small" @click="$emit('open', exam.id)">
+            <span class="card-title">{{ exam.title }}</span>
+            <span class="card-foot">
+              <span>{{ exam.meta }}</span>
+              <span v-if="exam.progress">{{ exam.progress }}</span>
+              <i class="bi bi-arrow-right go" aria-hidden="true"></i>
+            </span>
+          </button>
+          <RouterLink class="edit" :to="`/exams/${exam.id}/edit`" :aria-label="`編輯「${exam.title}」`">
+            <i class="bi bi-pencil" aria-hidden="true"></i>編輯
+          </RouterLink>
+        </div>
       </div>
     </section>
   </div>
@@ -387,6 +392,43 @@ h2 {
   font-size: 21px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* 自己的考卷，右上角可以編輯 */
+.own {
+  position: relative;
+}
+
+.own .card-title {
+  padding-right: 84px;
+}
+
+.edit {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.edit:hover {
+  background: var(--surface);
+  color: var(--primary-text);
+}
+
+.edit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .card.add {

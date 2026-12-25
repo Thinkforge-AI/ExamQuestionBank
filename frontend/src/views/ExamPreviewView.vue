@@ -27,7 +27,12 @@
       <div v-else-if="exam" class="exam-preview" :class="{ wide: essays.length }">
         <!-- Exam Header (Preview Mode) -->
         <div v-if="!isQuizActive && !showResults" class="start">
-          <ExamHeader :exam="normalizedExam" v-bind="headerText" :count="countText" @back="goBack" />
+          <ExamHeader :exam="normalizedExam" v-bind="headerText" :count="countText" @back="goBack">
+            <!-- 沒公開的是自己組的考卷 -->
+            <RouterLink v-if="exam.publish === false" class="edit" :to="`/exams/${exam.id}/edit`">
+              <i class="bi bi-pencil" aria-hidden="true"></i>編輯考卷
+            </RouterLink>
+          </ExamHeader>
           <div class="modes">
             <button
               v-for="item in modeChoices"
@@ -1304,6 +1309,24 @@ defineExpose({
   max-width: 880px;
   margin-right: auto;
   margin-left: auto;
+}
+
+.edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.edit:hover {
+  background: var(--surface);
 }
 
 .modes {
