@@ -76,7 +76,21 @@ const essayService = {
     if (error) throw new Error(error.message)
   },
 
-  grade: (questionId, answer) => callAI({ question_id: questionId, answer }, '閱卷沒有完成，請再試一次'),
+  // 閱卷要等一陣子，進度和結果都寫在這一題（lib/essay 的 newEssayItem）上。回傳有沒有成功
+  async grade(item, prepare = () => {}) {
+    Object.assign(item, { grading: true, error: '' })
+    try {
+      await prepare(item)
+      const result = await callAI({ question_id: item.id, answer: item.text.trim() }, '閱卷沒有完成，請再試一次')
+      Object.assign(item, { grades: [result, ...item.grades], shown: 0 })
+      return true
+    } catch (error) {
+      item.error = error.message
+      return false
+    } finally {
+      item.grading = false
+    }
+  },
 
   // 還沒有人看過的題目會當場寫一份，之後大家共用
   explain: (questionId) => callAI({ action: 'explain', question_id: questionId }, '解析沒有產生成功，請再試一次')

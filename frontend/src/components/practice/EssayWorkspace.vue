@@ -39,7 +39,7 @@
       </template>
 
       <template v-else-if="view === 'result'">
-        <EssayGrade v-if="shownGrade" :key="shownGrade.id" :grade="shownGrade" :changed="shownGrade.answer !== item.text.trim()">
+        <EssayGrade v-if="shownGrade && !(readonly && item.grading)" :key="shownGrade.id" :grade="shownGrade" :changed="shownGrade.answer !== item.text.trim()">
           <label v-if="item.grades.length > 1" class="history">
             閱卷紀錄
             <select :value="item.shown" @change="update({ shown: Number($event.target.value) })">
@@ -49,7 +49,16 @@
             </select>
           </label>
         </EssayGrade>
-        <p v-else class="empty">{{ item.grading ? '閱卷中，通常要等半分鐘到一分鐘。' : `還沒有閱卷結果。${readonly ? '到「作答」' : '寫完'}按「AI 閱卷」，結果會顯示在這裡。` }}</p>
+        <div v-else-if="item.grading" class="empty" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p class="waiting">閱卷中</p>
+          <p>通常要等半分鐘到一分鐘，好了會直接顯示在這裡。</p>
+        </div>
+        <div v-else-if="item.error" class="empty">
+          <p class="failed" role="alert">{{ item.error }}</p>
+          <button type="button" class="grade" :disabled="!!blocked" @click="grade(item)">再試一次</button>
+        </div>
+        <p v-else class="empty">{{ readonly && blocked ? `這題沒有閱卷，${blocked}。` : `還沒有閱卷結果。${readonly ? '到「作答」' : '寫完'}按「AI 閱卷」，結果會顯示在這裡。` }}</p>
       </template>
 
       <EssayExplanation v-else :explanation="item.explanation" :loading="item.explaining"
@@ -64,9 +73,8 @@ import { useMediaQuery } from '@vueuse/core'
 import EssayExplanation from './EssayExplanation.vue'
 import EssayGrade from './EssayGrade.vue'
 import essayService from '@/services/essayService'
-import { countWords } from '@/lib/essay'
+import { countWords, MIN_ANSWER } from '@/lib/essay'
 
-const MIN_LENGTH = 30
 const MAX_LENGTH = 10000
 const PLACEHOLDER = '在這裡作答，會自動儲存。小題請照題目的編號分開寫，例如「(一)」。'
 
@@ -110,7 +118,7 @@ const show = async (tab) => {
 // 不能送出的原因；同一份內容不用再改一次
 const blocked = computed(() => {
   const answer = props.item.text.trim()
-  if (answer.length < MIN_LENGTH) return `至少寫 ${MIN_LENGTH} 個字才能閱卷`
+  if (answer.length < MIN_ANSWER) return `至少寫 ${MIN_ANSWER} 個字才能閱卷`
   if (props.item.grades[0]?.answer === answer) return props.readonly ? '這份作答已經閱卷過' : '這份內容已經閱卷過，改過再送出'
   return ''
 })
@@ -119,18 +127,10 @@ const formatTime = (time) =>
   new Date(time).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
 const grade = async (item) => {
-  update({ grading: true, error: '' }, item)
-  try {
-    await props.beforeGrade(item)
-    const result = await essayService.grade(item.id, item.text.trim())
-    update({ grades: [result, ...item.grades], shown: 0 }, item)
-    if (item === props.item) await show('result')
-    else update({ tab: 'result' }, item)
-  } catch (error) {
-    update({ error: error.message }, item)
-  } finally {
-    update({ grading: false }, item)
-  }
+  const done = await essayService.grade(item, props.beforeGrade)
+  if (!done) return
+  if (item === props.item) await show('result')
+  else update({ tab: 'result' }, item)
 }
 
 const explain = async (item) => {
@@ -222,6 +222,41 @@ const explain = async (item) => {
   color: var(--text-secondary);
   font-size: 16px;
   text-align: center;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty .waiting {
+  margin: 14px 0 4px;
+  color: var(--text-primary);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.empty .failed {
+  color: var(--danger);
+}
+
+.empty .grade {
+  margin: 16px auto 0;
+}
+
+.spinner {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .question {

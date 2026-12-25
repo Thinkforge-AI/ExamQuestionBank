@@ -3,7 +3,7 @@
     <header>
       <div class="names">
         <h2 id="essay-results-title">申論題</h2>
-        <p>按「AI 閱卷」才會評分，分數和選擇題分開算。</p>
+        <p>{{ items.some(({ grading }) => grading) ? '閱卷中，分數和選擇題分開算。' : 'AI 評的分數，和選擇題分開算。' }}</p>
       </div>
       <nav v-if="items.length > 1" aria-label="申論題">
         <button v-for="item in items" :key="item.id" type="button" :class="{ on: item === current }"
@@ -19,6 +19,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { MIN_ANSWER } from '@/lib/essay'
 import EssayWorkspace from '@/components/practice/EssayWorkspace.vue'
 
 const props = defineProps({
@@ -29,10 +30,12 @@ const props = defineProps({
 const currentId = ref(null)
 const current = computed(() => props.items.find(({ id }) => id === currentId.value) || props.items[0])
 
-const statusOf = ({ grading, grades, points, text }) => {
-  if (grading) return '閱卷中'
+const statusOf = ({ grading, grades, points, text, error }) => {
+  if (grading) return '閱卷中…'
   if (grades.length) return `${Number(grades[0].score)} / ${Number(grades[0].max_score ?? points)} 分`
-  return text.trim() ? '還沒閱卷' : '沒有作答'
+  if (error) return '閱卷沒有完成'
+  if (!text.trim()) return '沒有作答'
+  return text.trim().length < MIN_ANSWER ? `不到 ${MIN_ANSWER} 字` : '還沒閱卷'
 }
 </script>
 

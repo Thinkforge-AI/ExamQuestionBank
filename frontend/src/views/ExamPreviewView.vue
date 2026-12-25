@@ -159,7 +159,7 @@
             :results="normalizedResults"
             :title="mode === 'practice' ? '練習結果' : '模擬考成績'"
             :exam-name="exam.name"
-            :essays="essays.length ? { written: writtenEssays.length, total: essays.length } : null"
+            :essays="essays.length ? { written: writtenEssays.length, total: essays.length, note: essayNote } : null"
           >
             <ResultsActions
               :wrong-question-ids="normalizedResults.wrongQuestionIds"
@@ -310,7 +310,7 @@ import { useExamClock } from '@/composables/useExamClock'
 import { loadAttempt, saveAttempt, clearAttempt, fromServerAttempt, toServerProgress } from '@/lib/examAttemptStorage'
 import { formatWhen, formatSecondsLeft } from '@/lib/attemptFormat'
 import { examPhoto, parseExamName } from '@/lib/examName'
-import { newEssayItem } from '@/lib/essay'
+import { MIN_ANSWER, newEssayItem } from '@/lib/essay'
 
 // Import components
 import ExamHeader from '@/components/exam/ExamHeader.vue'
@@ -428,6 +428,14 @@ const writtenEssays = computed(() => essays.value.filter((item) => item.text.tri
 // 練習只看有寫的
 const resultEssays = computed(() => (mode.value === 'practice' ? writtenEssays.value : essays.value))
 
+// 成績頁上的閱卷進度，都好了就顯示總分
+const essayNote = computed(() => {
+  if (resultEssays.value.some(({ grading }) => grading)) return '閱卷中'
+  const latest = resultEssays.value.map(({ grades }) => grades[0]).filter(Boolean)
+  const sum = (key) => latest.reduce((total, grade) => total + Number(grade[key]), 0)
+  return latest.length ? `AI 評 ${sum('score')} / ${sum('max_score')} 分` : ''
+})
+
 const positionText = computed(() => {
   if (!essays.value.length) return `第 ${currentQuestionIndex.value + 1} / ${totalQuestions.value} 題`
   return currentEssay.value
@@ -465,21 +473,32 @@ const editEssay = (text) => {
 }
 
 // 開始或接著寫時，把作答放進申論題。練習從之前的草稿接著寫，模擬考從空白開始
-const fillEssays = ({ fresh = false } = {}) => essays.value.forEach((item, i) => {
-  const index = choiceCount.value + i
-  const past = new Set(item.pastGrades.map(({ id }) => id))
-  item.pastGrades = [...item.grades.filter(({ id }) => !past.has(id)), ...item.pastGrades]
-  if (fresh) setEssayAnswer(index, mode.value === 'practice' ? essayDrafts.get(item.id) || '' : '')
-  Object.assign(item, { text: userAnswers.value[index] || '', grades: item.pastGrades, shown: 0, tab: 'question', error: '' })
-})
+const fillEssays = ({ fresh = false } = {}) => {
+  // 換成新的一份：上一次還在閱卷的，結果不會跑進這一次
+  essays.value = essays.value.map((item) => reactive({ ...item, grading: false, explaining: false }))
+  essays.value.forEach((item, i) => {
+    const index = choiceCount.value + i
+    const past = new Set(item.pastGrades.map(({ id }) => id))
+    item.pastGrades = [...item.grades.filter(({ id }) => !past.has(id)), ...item.pastGrades]
+    if (fresh) setEssayAnswer(index, mode.value === 'practice' ? essayDrafts.get(item.id) || '' : '')
+    Object.assign(item, { text: userAnswers.value[index] || '', grades: item.pastGrades, shown: 0, tab: 'question', error: '' })
+  })
+}
 
 // 交卷後存成那一題的草稿，之後在申論題那邊也找得到
+const sentAnswers = new Set() // 這次打開頁面後送過閱卷的作答
+const gradeEssays = () => writtenEssays.value.filter(({ text, grades }) => text.trim().length >= MIN_ANSWER && !grades.length)
+  .forEach((item) => {
+    sentAnswers.add(item.text.trim())
+    essayService.grade(item)
+  })
+
 const saveEssayDrafts = async () => {
   const saves = writtenEssays.value.map(async (item) => {
     const draft = essayDrafts.get(item.id) || ''
     if (draft === item.text) return
     // 模擬考從空白開始寫，之前還沒閱卷的草稿接在後面，不要蓋掉
-    const keep = mode.value === 'mock' && draft.trim() && !item.pastGrades.some(({ answer }) => answer === draft.trim())
+    const keep = mode.value === 'mock' && draft.trim() && !sentAnswers.has(draft.trim()) && !item.pastGrades.some(({ answer }) => answer === draft.trim())
     const content = keep ? `${item.text}\n\n（以下是之前的草稿）\n${draft}` : item.text
     await essayService.saveAnswer(item.id, content)
     essayDrafts.set(item.id, content)
@@ -516,7 +535,7 @@ const modeChoices = computed(() => {
   const minutes = Number(exam.value?.time_limit)
   return [
     { mode: 'practice', icon: 'bi-pencil', desc: ['不限時', choiceCount.value && `${essays.value.length ? '選擇題' : '每題'}答完馬上看答案`, essays.value.length && '申論題可以 AI 閱卷和看解析'].filter(Boolean).join('，') },
-    { mode: 'mock', icon: 'bi-stopwatch', desc: [minutes > 0 ? `限時 ${minutes} 分鐘` : '不限時', choiceCount.value && `交卷後才看答案，會記下${essays.value.length ? '選擇題' : ''}成績`, essays.value.length && '申論題交卷後再 AI 閱卷'].filter(Boolean).join('，') }
+    { mode: 'mock', icon: 'bi-stopwatch', desc: [minutes > 0 ? `限時 ${minutes} 分鐘` : '不限時', choiceCount.value && `交卷後才看答案，會記下${essays.value.length ? '選擇題' : ''}成績`, essays.value.length && '申論題交卷後自動 AI 閱卷'].filter(Boolean).join('，') }
   ].map((item) => {
     const saved = savedAttempt.value?.mode === item.mode && savedAttempt.value
     return saved
@@ -918,8 +937,9 @@ const submitExam = async (autoSubmit = false) => {
 
   // 之前的閱卷結果是別次寫的，模擬考只看這一次
   if (!isPractice) essays.value.forEach((item) => { item.grades = item.pastGrades.filter(({ answer }) => answer === item.text.trim()) })
-  essays.value.forEach((item) => { item.tab = 'answer' })
+  essays.value.forEach((item) => { item.tab = isPractice ? 'answer' : 'result' })
   saveEssayDrafts()
+  if (!isPractice) gradeEssays()
 
   // Practice leaves no result, nor does a mock exam with only essays: close the attempt so
   // it is no longer offered as unfinished

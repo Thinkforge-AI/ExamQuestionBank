@@ -16,6 +16,9 @@ export const boldToHtml = (text = '') => text.replace(/\*\*(\S(?:[^*\n]*[^\s*])?
 // 字數不算空白和換行
 export const countWords = (text = '') => text.replace(/\s/g, '').length
 
+// 太短的作答不送閱卷，和 edge function 的限制一樣
+export const MIN_ANSWER = 30
+
 // 作答區要用的一題，見 EssayWorkspace
 export const newEssayItem = (question, { grades = [], explanations = [] } = {}) => ({
   id: question.id,

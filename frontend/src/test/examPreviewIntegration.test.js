@@ -307,10 +307,16 @@ describe('ExamPreviewView Integration Tests', () => {
       expect(essayService.saveAnswer).toHaveBeenCalledWith(1877, TEXT)
       expect(wrapper.find('.score-display').text()).toContain('申論題寫了 1 / 2 題')
 
-      essayService.grade.mockResolvedValue(grade('g', TEXT))
-      await button('AI 閱卷').trigger('click')
+      // Handing in sends the written essay for grading, once
+      expect(essayService.grade).toHaveBeenCalledTimes(1)
+      const [item] = essayService.grade.mock.calls[0]
+      expect(item).toMatchObject({ id: 1877, text: TEXT })
+      item.grading = true
       await flushPromises()
-      expect(essayService.grade).toHaveBeenCalledWith(1877, TEXT)
+      expect(wrapper.find('.essay-results').text()).toContain('閱卷中')
+      expect(wrapper.find('.score-display').text()).toContain('閱卷中')
+      Object.assign(item, { grading: false, grades: [grade('g', TEXT)] })
+      await flushPromises()
       expect(wrapper.find('.essay-results nav').text()).toContain('60 / 100 分')
     })
 
@@ -337,6 +343,18 @@ describe('ExamPreviewView Integration Tests', () => {
       expect(wrapper.find('textarea').element.value).toBe(TEXT)
       expect(button('AI 閱卷').attributes('disabled')).toBeUndefined()
       expect(button('解析')).toBeDefined()
+    })
+
+    it('does not carry grading over to the next sitting', async () => {
+      essayService.grade.mockImplementation(async (item) => { item.grading = true })
+      await open('mock', [essay(1877, 1)])
+      await wrapper.find('textarea').setValue(TEXT)
+      await button('交卷').trigger('click')
+      await flushPromises()
+      await button('再寫一次').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('textarea').element.value).toBe('')
+      expect(wrapper.find('textarea').attributes('disabled')).toBeUndefined()
     })
 
     it('resumes the essay text', async () => {

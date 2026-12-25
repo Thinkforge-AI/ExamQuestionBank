@@ -7,7 +7,7 @@
       <div class="score-details">
         <h1 id="score-title" class="score-title">{{ title }}</h1>
         <p v-if="results.totalCount" class="score-fraction">{{ essays ? '選擇題' : '' }}答對 <strong>{{ results.correctCount }}</strong> / {{ results.totalCount }} 題</p>
-        <p v-if="essays" :class="results.totalCount ? 'score-essays' : 'score-fraction'">申論題寫了 <strong>{{ essays.written }}</strong> / {{ essays.total }} 題</p>
+        <p v-if="essays" :class="results.totalCount ? 'score-essays' : 'score-fraction'">申論題寫了 <strong>{{ essays.written }}</strong> / {{ essays.total }} 題<template v-if="essays.note">，{{ essays.note }}</template></p>
         <p v-if="examName || duration" class="score-metadata">
           <span v-if="examName">{{ examName }}</span>
           <span v-if="duration">用時 {{ duration }}</span>
@@ -26,7 +26,7 @@ const props = defineProps({
   results: { type: Object, required: true },
   title: { type: String, default: '成績' },
   examName: { type: String, default: '' },
-  // { written, total }，考卷裡有申論題才給
+  // { written, total, note }，考卷裡有申論題才給
   essays: { type: Object, default: null }
 })
 
