@@ -4,13 +4,15 @@
             <div class="head-text">
                 <h1>{{ examInfo?.id ? '編輯考卷' : '新增考卷' }}</h1>
                 <p v-if="hasChanges" class="unsaved" aria-live="polite">還沒儲存<span>：{{ unsavedSummary }}</span></p>
+                <p v-else-if="saved" class="unsaved" role="status">已儲存</p>
             </div>
             <button v-if="hasChanges" type="button" class="head-btn" :disabled="isSaving" @click="examStore.discardChanges()">捨棄</button>
-            <button v-if="hasChanges" type="button" class="head-btn" :class="{ main: !isCustom }" :disabled="isSaving" @click="handleSave()">
+            <button v-if="hasChanges" type="button" class="head-btn" :class="{ main: !isCustom || examInfo.id }" :disabled="isSaving" @click="handleSave()">
                 {{ isSaving ? '儲存中…' : '儲存' }}
             </button>
-            <button v-if="isCustom && examQuestions.length" type="button" class="head-btn main" :disabled="isSaving"
-                @click="saveAndStart">{{ hasChanges ? '儲存並作答' : '開始作答' }}</button>
+            <!-- 新考卷可以存完直接寫；改舊的考卷先存好，沒有要存的才顯示作答 -->
+            <button v-if="isCustom && examQuestions.length && !(examInfo.id && hasChanges)" type="button" class="head-btn" :class="{ main: !examInfo.id }"
+                :disabled="isSaving" @click="saveAndStart">{{ hasChanges ? '儲存並作答' : '開始作答' }}</button>
         </header>
 
         <!-- 手機放不下兩欄，用分頁切換 -->
@@ -246,6 +248,7 @@ const preloadQuestions = async (param) => {
 }
 
 const isSaving = ref(false)
+const saved = ref(false) // 這次打開後存過
 
 // 有沒有存成功
 const handleSave = async ({ redirect = true } = {}) => {
@@ -259,6 +262,7 @@ const handleSave = async ({ redirect = true } = {}) => {
     try {
         const isNew = !route.params.id
         const eid = await examStore.saveExam()
+        saved.value = true
         if (isNew && eid && redirect) {
             await router.replace(`${isCustom.value ? '' : '/admin'}/exams/${eid}/edit`)
         }
