@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>隱私權政策 - ExamPrep</title>
+    <meta name="description" content="ExamPrep 收集哪些資料、怎麼使用、會交給誰，以及怎麼刪除。">
+    <!-- 獨立的靜態頁：不用執行程式也讀得到，GitHub Pages 會直接回 200。主題判斷和 index.html 一樣 -->
+    <script>
+        (function () {
+            var mode = 'system';
+            try { mode = localStorage.getItem('theme') || 'system'; } catch (e) { }
+            if (mode === 'dark' || (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+    <style>
+        :root { color-scheme: light; --page: #fff; --text: #1b2534; --muted: #55627a; --line: #dde3ec; --link: #36598f; }
+        .dark { color-scheme: dark; --page: #0d1117; --text: #e8edf5; --muted: #a3afc2; --line: #2a3442; --link: #8ab4f0; }
+        body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.8 Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+        header, main { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+        header { padding-top: 24px; }
+        header a { color: var(--text); font-size: 20px; font-weight: 700; text-decoration: none; }
+        main { padding-bottom: 80px; }
+        h1 { margin: 40px 0 4px; font-size: 32px; line-height: 1.3; }
+        h2 { margin: 40px 0 8px; font-size: 20px; }
+        p, ul { margin: 0 0 12px; }
+        ul { padding-left: 22px; }
+        li { margin-bottom: 6px; }
+        a { color: var(--link); }
+        .date { color: var(--muted); font-size: 14px; }
+        .english { margin-top: 56px; border-top: 1px solid var(--line); }
+    </style>
+</head>
+
+<body>
+    <header><a href="/">ExamPrep</a></header>
+    <main>
+        <h1>隱私權政策</h1>
+        <p class="date">最後更新：2026 年 12 月 25 日</p>
+        <p>ExamPrep（examprep.axilo.online）是線上考題練習網站，提供歷屆考卷、模擬考、申論題 AI 閱卷、錯題本、快閃卡和筆記。這一頁說明我們收集哪些資料、怎麼使用，以及你可以怎麼處理。</p>
+
+        <h2>我們收集的資料</h2>
+        <ul>
+            <li><strong>Google 帳號資料：</strong>你用 Google 登入時，我們會取得你的姓名、電子郵件、大頭貼網址和 Google 帳號識別碼。我們不會取得你的 Google 密碼，也不會讀取你的 Gmail、雲端硬碟、聯絡人或其他 Google 服務。</li>
+            <li><strong>你在網站上建立的內容：</strong>顯示名稱、作答紀錄和成績、申論題作答和閱卷結果、自訂考卷和背景圖片、錯題、收藏、快閃卡和筆記。</li>
+            <li><strong>瀏覽器裡的資料：</strong>登入狀態、深淺色設定和還沒交卷的作答，存在你自己的瀏覽器裡。</li>
+        </ul>
+
+        <h2>怎麼使用</h2>
+        <ul>
+            <li>電子郵件和 Google 帳號識別碼用來登入和辨認你的帳號。</li>
+            <li>姓名用來顯示在你的帳號選單，你可以在「個人資料」改成別的名稱。</li>
+            <li>你建立的內容用來保存進度、計算成績和安排複習。</li>
+        </ul>
+        <p>我們不會出售你的資料，也不會用來投放廣告。</p>
+
+        <h2>會交給誰</h2>
+        <p>網站靠下列服務運作，它們只會收到提供服務需要的資料：</p>
+        <ul>
+            <li><strong>Supabase：</strong>存放帳號和你建立的內容。</li>
+            <li><strong>Google：</strong>處理登入。</li>
+            <li><strong>OpenAI：</strong>你使用 AI 閱卷或申論解析時，會收到題目和你的作答；筆記內容也可能送去建立搜尋索引。我們不會把你的姓名、電子郵件或其他 Google 帳號資料送給 OpenAI。</li>
+            <li><strong>GitHub Pages：</strong>提供網頁，會處理你的 IP 位址等連線資料。</li>
+        </ul>
+        <p>網站管理員為了維護網站，看得到帳號的名稱、電子郵件和網站上的資料。除了上面這些情況和法律要求以外，我們不會把你的資料交給別人。</p>
+
+        <h2>Google 使用者資料</h2>
+        <p>ExamPrep 使用和傳輸從 Google API 取得的資料時，會遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服務使用者資料政策</a>，包括其中的有限使用規定。</p>
+
+        <h2>保存和刪除</h2>
+        <p>資料會保存到你刪除內容或帳號為止。考卷、筆記和收藏等內容可以直接在網站上刪除。想刪除整個帳號和所有資料，請用登入的那個信箱寄信到下方的聯絡信箱。</p>
+        <p>你也可以隨時到 <a href="https://myaccount.google.com/connections">Google 帳戶的連結設定</a>，取消 ExamPrep 的存取權。</p>
+
+        <h2>政策變更</h2>
+        <p>內容有修改時會更新這一頁和上方的日期。</p>
+
+        <h2>聯絡我們</h2>
+        <p><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p>
+
+        <section class="english" lang="en">
+            <h2>Summary in English</h2>
+            <p>ExamPrep is an online exam practice site. When you sign in with Google we receive your name, email address, profile picture URL and Google account ID. We use them only to sign you in, identify your account and show your name. We do not access Gmail, Drive, Contacts or any other Google service.</p>
+            <p>We also store what you create on the site, such as answers, scores, essays, custom exams, flashcards and notes. Supabase hosts this data. When you use AI grading or essay analysis, the question and your answer are sent to OpenAI, and note text may be sent to build a search index. Your Google account data is never sent to OpenAI. GitHub Pages serves the site. Site administrators can see account names, email addresses and site data in order to run the site.</p>
+            <p>We do not sell your data or use it for advertising. ExamPrep's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+            <p>Data is kept until you delete it or your account. To delete your account and all of its data, email us from the address you sign in with: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a>.</p>
+        </section>
+    </main>
+</body>
+
+</html>

@@ -114,7 +114,7 @@
     <!-- Footer Section -->
     <footer class="site-footer">
       <div class="container">
-        <p class="copyright">ExamPrep</p>
+        <p class="copyright">ExamPrep <a href="/privacy">隱私權政策</a></p>
       </div>
     </footer>
   </div>
@@ -655,5 +655,12 @@ onMounted(async () => {
   font-size: 13px;
   color: var(--text-secondary);
   margin: 0;
+}
+
+.copyright a {
+  display: inline-block;
+  margin-left: 12px;
+  padding: 8px 0;
+  color: inherit;
 }
 </style>
