@@ -21,8 +21,7 @@
 
         <main class="columns">
             <!-- 挑題目 -->
-            <QuestionPicker v-show="!narrow || pane === 'search'" v-model:type="pickedType" :locked-type="examType"
-                :added-ids="addedIds" :admin="!isCustom" @add="(items) => items.forEach(examStore.addQuestion)"
+            <QuestionPicker v-show="!narrow || pane === 'search'" :added-ids="addedIds" :admin="!isCustom" @add="(items) => items.forEach(examStore.addQuestion)"
                 @remove="(ids) => ids.forEach(examStore.removeQuestion)" @preview="previewQuestion = $event" />
 
             <!-- 這份考卷 -->
@@ -32,7 +31,7 @@
                         名稱
                         <input v-model.trim="examInfo.name" type="text" maxlength="200" placeholder="幫考卷取個名字">
                     </label>
-                    <label v-if="questionType !== 'essay'">
+                    <label>
                         作答時間
                         <span class="minutes"><input v-model.number="examInfo.time_limit" type="number" min="0" aria-label="作答時間，幾分鐘，0 是不限時"> 分鐘，0 是不限時</span>
                     </label>
@@ -44,33 +43,39 @@
 
                 <div class="exam-head">
                     <h2>題目</h2>
-                    <span>{{ examQuestions.length }} 題<template v-if="showPoints">，共 {{ totalScore }} 分</template></span>
+                    <span>{{ examQuestions.length }} 題</span>
                     <template v-if="checked.length">
-                        <button v-if="showPoints" type="button" class="text-btn" @click="openBatchScore(checked)">改 {{ checked.length }} 題分數</button>
+                        <button v-if="checkedChoices.length" type="button" class="text-btn" @click="openBatchScore(checkedChoices)">改 {{ checkedChoices.length }} 題分數</button>
                         <button type="button" class="text-btn danger" @click="removeChecked">移除 {{ checked.length }} 題</button>
                     </template>
                     <button v-else-if="!isCustom && examQuestions.length" type="button" class="text-btn" @click="checked = examQuestions.map((q) => q.id)">全選</button>
                 </div>
 
                 <p v-if="!examQuestions.length" class="empty">點{{ narrow ? '「挑題目」裡' : '左邊' }}的題目，就會加到這裡。</p>
-                <VueDraggable v-else :model-value="examQuestions" tag="ol" item-key="id" handle=".grip" :animation="150"
-                    @update="(event) => examStore.reorderQuestions(event.oldIndex, event.newIndex)">
-                    <template #item="{ element: item, index }">
-                        <li>
-                            <i class="grip bi bi-grip-vertical" title="拖曳排序" aria-hidden="true"></i>
-                            <input v-if="!isCustom" v-model="checked" type="checkbox" :value="item.id" :aria-label="`選取第 ${index + 1} 題`">
-                            <span class="number">{{ index + 1 }}</span>
-                            <button type="button" class="content" title="看全文" @click="previewQuestion = item">{{ item.content }}</button>
-                            <input v-if="showPoints" class="points" type="number" min="0" :value="item.points" :aria-label="`第 ${index + 1} 題分數`"
-                                @change="updateScore(item, $event)">
-                            <button type="button" class="remove" :aria-label="`移除第 ${index + 1} 題`" title="移除" @click="examStore.removeQuestion(item.id)">
-                                <i class="bi bi-x-lg" aria-hidden="true"></i>
-                            </button>
-                        </li>
-                    </template>
-                </VueDraggable>
+                <div v-else class="lists">
+                    <!-- 兩種題型分開排，題號各自從 1 開始 -->
+                    <section v-for="group in groups" :key="group.name" :aria-label="group.name">
+                        <h3>{{ group.name }}<span>{{ group.items.length }} 題<template v-if="group.points">，共 {{ totalScore }} 分</template></span></h3>
+                        <VueDraggable :model-value="group.items" tag="ol" item-key="id" handle=".grip" :animation="150"
+                            @update="(event) => examStore.reorderQuestions(group.start + event.oldIndex, group.start + event.newIndex)">
+                            <template #item="{ element: item, index }">
+                                <li>
+                                    <i class="grip bi bi-grip-vertical" title="拖曳排序" aria-hidden="true"></i>
+                                    <input v-if="!isCustom" v-model="checked" type="checkbox" :value="item.id" :aria-label="`選取${group.name}第 ${index + 1} 題`">
+                                    <span class="number">{{ index + 1 }}</span>
+                                    <button type="button" class="content" title="看全文" @click="previewQuestion = item">{{ item.content }}</button>
+                                    <input v-if="group.points" class="points" type="number" min="0" :value="item.points" :aria-label="`第 ${index + 1} 題分數`"
+                                        @change="updateScore(item, $event)">
+                                    <button type="button" class="remove" :aria-label="`移除${group.name}第 ${index + 1} 題`" title="移除" @click="examStore.removeQuestion(item.id)">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                    </button>
+                                </li>
+                            </template>
+                        </VueDraggable>
+                    </section>
+                </div>
 
-                <p v-if="showPoints && difficultySummary" class="stats">難度：{{ difficultySummary }}</p>
+                <p v-if="!isCustom && difficultySummary" class="stats">難度：{{ difficultySummary }}</p>
             </section>
         </main>
     </div>
@@ -153,16 +158,13 @@ const narrow = useMediaQuery('(max-width: 900px)')
 const pane = ref('search')
 
 // ---- 題型 -----------------------------------------------------------------
-const pickedType = ref('multipleChoice')
-// 已經放了題目，就只能再加同一種
-const examType = computed(() => {
-    const first = examQuestions.value?.[0]
-    return first && (first.type === 'essay' ? 'essay' : 'multipleChoice')
-})
-const questionType = computed(() => examType.value || pickedType.value)
-watch(examType, (type) => { if (type) pickedType.value = type })
-
-const showPoints = computed(() => !isCustom.value && questionType.value !== 'essay')
+// 只有管理員的選擇題要設分數，申論題的配分寫在題目裡
+const choices = computed(() => examQuestions.value.filter((question) => question.type !== 'essay'))
+const essays = computed(() => examQuestions.value.filter((question) => question.type === 'essay'))
+const groups = computed(() => [
+    { name: '選擇題', items: choices.value, start: 0, points: !isCustom.value },
+    { name: '申論題', items: essays.value, start: choices.value.length, points: false }
+].filter((group) => group.items.length))
 
 const addedIds = computed(() => new Set(examQuestions.value.map((question) => question.id)))
 const previewQuestion = ref(null)
@@ -170,9 +172,10 @@ const previewQuestion = ref(null)
 // ---- 這份考卷 -------------------------------------------------------------
 const checked = ref([]) // 管理員勾選的題目，用來一次改分數或移除
 watch(addedIds, (ids) => { checked.value = checked.value.filter((id) => ids.has(id)) })
+const checkedChoices = computed(() => choices.value.filter(({ id }) => checked.value.includes(id)).map(({ id }) => id))
 const removeChecked = () => [...checked.value].forEach((id) => examStore.removeQuestion(id))
 
-const totalScore = computed(() => examQuestions.value.reduce((total, question) => total + question.points, 0))
+const totalScore = computed(() => choices.value.reduce((total, question) => total + question.points, 0))
 const updateScore = (item, event) => {
     const points = Number(event.target.value)
     if (event.target.value !== '' && points >= 0) examStore.updateQuestionPoints(item.id, points)
@@ -194,7 +197,7 @@ const handleBatchScoreApplied = ({ points, questionIds }) => {
 }
 
 const difficultySummary = computed(() => Object.entries(DIFFICULTIES)
-    .map(([key, label]) => [label, examQuestions.value.filter((question) => question.difficulty === key).length])
+    .map(([key, label]) => [label, choices.value.filter((question) => question.difficulty === key).length])
     .filter(([, count]) => count)
     .map(([label, count]) => `${label} ${count} 題`)
     .join('　'))
@@ -562,10 +565,30 @@ h2 {
     font-weight: 700;
 }
 
-ol {
+.lists {
     flex: 1;
     min-height: 120px;
     overflow-y: auto;
+}
+
+.lists h3 {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.lists h3 span {
+    color: var(--text-secondary);
+    font-weight: 400;
 }
 
 ol li {

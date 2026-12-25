@@ -35,6 +35,10 @@ vi.mock('@/services/questionService', () => ({
   }
 }))
 
+vi.mock('@/services/essayService', () => ({
+  default: { getQuestions: vi.fn(), saveAnswer: vi.fn(), grade: vi.fn(), explain: vi.fn() }
+}))
+
 vi.mock('@/services/flashcardService', () => ({
   default: {
     createFlashcard: vi.fn()
@@ -42,6 +46,7 @@ vi.mock('@/services/flashcardService', () => ({
 }))
 
 import examService from '@/services/examService'
+import essayService from '@/services/essayService'
 import questionService from '@/services/questionService'
 import ExamPreviewView from '@/views/ExamPreviewView.vue'
 
@@ -113,8 +118,7 @@ const mockQuestionDetails = {
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/exam/:id', name: 'exam-preview', component: ExamPreviewView },
-    { path: '/essays/:id', name: 'Essay', component: { template: '<p />' } }
+    { path: '/exam/:id', name: 'exam-preview', component: ExamPreviewView }
   ]
 })
 
@@ -193,14 +197,6 @@ describe('ExamPreviewView Integration Tests', () => {
       await flushPromises()
     }
 
-    it('sends an essay-only exam to the essay page', async () => {
-      const exam_questions = [{ id: 1, question: 1877, question_type: 'essay' }, { id: 2, question: 1880, question_type: 'essay' }]
-      examService.getExam.mockResolvedValue({ data: { ...mockExam, exam_questions } })
-      await mountComponent()
-      await flushPromises()
-      expect(router.currentRoute.value.fullPath).toBe('/essays/1877?exam=1')
-    })
-
     it('has no timer and shows the answer once an option is picked', async () => {
       await startPractice()
       expect(examService.startExamAttempt).toHaveBeenCalledWith(1, 'practice')
@@ -256,6 +252,110 @@ describe('ExamPreviewView Integration Tests', () => {
       await wrapper.findAll('.option-item')[0].trigger('click')
       expect(wrapper.find('.feedback').exists()).toBe(false)
       expect(examService.recordAnswer).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Exams with essay questions', () => {
+    const TEXT = '甲的行為成立竊盜罪，理由是他未經同意移轉了他人動產的持有，主觀上也有不法所有意圖。'
+    const button = (text) => wrapper.findAll('button').find((b) => b.text().includes(text))
+    const essay = (id, order) => ({ id: order, question: id, order, question_type: 'essay' })
+    const open = async (mode, exam_questions) => {
+      examService.getExam.mockResolvedValue({ data: { ...mockExam, exam_questions } })
+      await mountComponent()
+      await wrapper.find(`button[data-mode="${mode}"]`).trigger('click')
+      await flushPromises()
+    }
+    const mixed = [essay(1877, 1), ...mockExam.exam_questions.slice(0, 2).map((q) => ({ ...q, order: q.order + 1 })), essay(1880, 4)]
+    const grade = (id, answer) => ({ id, question_id: 1877, answer, score: 60, max_score: 100, created_at: new Date().toISOString(), feedback: { parts: [] } })
+    let answers, grades
+
+    beforeEach(() => {
+      global.confirm = vi.fn(() => true)
+      answers = []
+      grades = []
+      essayService.saveAnswer.mockResolvedValue()
+      essayService.getQuestions.mockImplementation(async (ids) => ({
+        questions: ids.map((id, i) => ({ id, number: i + 1, points: 100, content: `申論 ${id}`, origin: '' })), answers, grades, explanations: []
+      }))
+    })
+
+    it('puts the essays after the choice questions, each numbered from 1', async () => {
+      await open('mock', mixed)
+      expect(essayService.getQuestions).toHaveBeenCalledWith([1877, 1880])
+      expect(questionService.getQuestion).not.toHaveBeenCalledWith(1877)
+      expect(wrapper.findAll('.question-group').map((g) => g.findAll('button').map((b) => b.text()).join())).toEqual(['1,2', '1,2'])
+      await wrapper.findAll('.question-button')[2].trigger('click')
+      expect(wrapper.find('.testing-info').text()).toContain('申論題 1 / 2')
+      expect(button('AI 閱卷')).toBeUndefined()
+      expect(wrapper.find('.essay').text()).not.toContain('解析')
+    })
+
+    it('keeps the essay with the attempt, and scores only the choice questions', async () => {
+      await open('mock', mixed)
+      await wrapper.findAll('.option-item')[1].trigger('click')
+      await wrapper.findAll('.question-button')[2].trigger('click')
+      await wrapper.find('textarea').setValue(TEXT)
+      await wrapper.find('textarea').trigger('keydown', { key: 'ArrowRight' })
+      expect(wrapper.find('textarea').exists()).toBe(true)
+      expect(JSON.parse(localStorage.store['exam-attempt:1']).answers).toEqual({ 101: 2, 1877: TEXT })
+
+      await button('交卷').trigger('click')
+      await flushPromises()
+      expect(wrapper.vm.examResults).toMatchObject({ correct: 1, total: 2, score: 50, wrongQuestionIds: [102] })
+      expect(examService.saveExamResult).toHaveBeenCalledWith(expect.objectContaining({ total_count: 2, wrong_question_ids: [102] }))
+      expect(essayService.saveAnswer).toHaveBeenCalledTimes(1)
+      expect(essayService.saveAnswer).toHaveBeenCalledWith(1877, TEXT)
+      expect(wrapper.find('.score-display').text()).toContain('申論題寫了 1 / 2 題')
+
+      essayService.grade.mockResolvedValue(grade('g', TEXT))
+      await button('AI 閱卷').trigger('click')
+      await flushPromises()
+      expect(essayService.grade).toHaveBeenCalledWith(1877, TEXT)
+      expect(wrapper.find('.essay-results nav').text()).toContain('60 / 100 分')
+    })
+
+    it('starts a mock exam blank and keeps an ungraded draft after the new answer', async () => {
+      answers = [{ question_id: 1877, content: '之前的草稿' }]
+      grades = [grade('old', '更早的作答')]
+      await open('mock', [essay(1877, 1)])
+      expect(wrapper.find('textarea').element.value).toBe('')
+      await wrapper.find('textarea').setValue(TEXT)
+      await button('交卷').trigger('click')
+      await flushPromises()
+      const [, saved] = essayService.saveAnswer.mock.calls[0]
+      expect(saved.startsWith(TEXT)).toBe(true)
+      expect(saved).toContain('之前的草稿')
+      expect(wrapper.find('.essay-results').text()).not.toContain('60 / 100') // an earlier sitting's grade
+      // Nothing to score: no result, and the attempt is closed
+      expect(examService.saveExamResult).not.toHaveBeenCalled()
+      expect(examService.abandonExamAttempt).toHaveBeenCalledWith('att-new')
+    })
+
+    it('practises from the earlier draft, with grading at hand', async () => {
+      answers = [{ question_id: 1877, content: TEXT }]
+      await open('practice', [essay(1877, 1)])
+      expect(wrapper.find('textarea').element.value).toBe(TEXT)
+      expect(button('AI 閱卷').attributes('disabled')).toBeUndefined()
+      expect(button('解析')).toBeDefined()
+    })
+
+    it('resumes the essay text', async () => {
+      examService.getExamAttempt.mockResolvedValue({ data: {
+        id: 'att-m', mode: 'mock', answers: { 1880: TEXT }, flagged: [], current_question_id: 1880,
+        elapsed_seconds: 5, time_limit_seconds: null, updated_at: new Date().toISOString()
+      } })
+      examService.getExam.mockResolvedValue({ data: { ...mockExam, exam_questions: mixed } })
+      await mountComponent()
+      await button('繼續作答').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('textarea').element.value).toBe(TEXT)
+    })
+
+    it('does not open the exam without its essays', async () => {
+      essayService.getQuestions.mockRejectedValue(new Error('offline'))
+      examService.getExam.mockResolvedValue({ data: { ...mockExam, exam_questions: mixed } })
+      await mountComponent()
+      expect(wrapper.find('button[data-mode]').exists()).toBe(false)
     })
   })
 

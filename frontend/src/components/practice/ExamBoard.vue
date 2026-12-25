@@ -127,8 +127,8 @@ const props = defineProps({
   myExams: { type: Array, default: () => [] },
   // 申論考卷，見 lib/essay 的 groupPapers
   essays: { type: Array, default: () => [] },
-  // 放了申論題的自訂考卷 id
-  essayExamIds: { type: Set, default: () => new Set() },
+  // 放了申論題的考卷：考卷 id 對到有幾題申論
+  essayCounts: { type: Map, default: () => new Map() },
   // 打開的是哪一疊、哪一年；沒有就顯示所有卡片
   deck: { type: String, default: '' },
   year: { type: Number, default: 0 }
@@ -170,11 +170,17 @@ const parseName = (name) => {
   return { ...parsed, category: parsed.category || OTHER }
 }
 
+const describeCount = ({ id, question_count: total = 0 }) => {
+  const essays = props.essayCounts.get(id) || 0
+  if (!essays) return `${total} 題`
+  return [total > essays && `${total - essays} 題選擇`, `${essays} 題申論`].filter(Boolean).join('、')
+}
+
 const toRow = (exam) => ({
   key: exam.id,
   id: exam.id,
   title: parseName(exam.name).title,
-  meta: `${exam.question_count || 0} 題，${exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'}`,
+  meta: `${describeCount(exam)}，${exam.time_limit ? `${exam.time_limit} 分鐘` : '不限時'}`,
   ...statusOf(mine.value.get(exam.id))
 })
 
@@ -220,8 +226,7 @@ const decks = computed(() => {
 // 沒公開的是自己組的考卷，照建立時間，新的在前
 const custom = computed(() => props.exams.filter((exam) => exam.publish === false).map((exam) => ({
   ...toRow(exam),
-  title: exam.name,
-  ...(props.essayExamIds.has(exam.id) && { meta: `${exam.question_count} 題申論` })
+  title: exam.name
 })))
 
 // 最近寫的排前面；照片跟它那一疊的卡片一樣

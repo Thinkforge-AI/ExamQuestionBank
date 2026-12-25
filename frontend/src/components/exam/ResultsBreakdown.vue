@@ -1,7 +1,7 @@
 <template>
   <section class="results-breakdown" role="region" aria-labelledby="breakdown-title">
     <header class="breakdown-header">
-      <h2 id="breakdown-title">作答檢討</h2>
+      <h2 id="breakdown-title">{{ title }}</h2>
       <div v-if="missed.length" class="filter" role="group" aria-label="要看哪些題目">
         <button type="button" :class="{ on: !showAll }" :aria-pressed="!showAll" @click="showAll = false">沒答對 {{ missed.length }}</button>
         <button type="button" :class="{ on: showAll }" :aria-pressed="showAll" @click="showAll = true">全部 {{ results.details.length }}</button>
@@ -37,7 +37,8 @@ import { computed, ref } from 'vue'
 
 const props = defineProps({
   // details: [{ questionId, number, question, isCorrect, userAnswer（沒作答是 null）, correctAnswer }]
-  results: { type: Object, required: true }
+  results: { type: Object, required: true },
+  title: { type: String, default: '作答檢討' }
 })
 
 // 預設只列沒答對的；全對就全部列出來

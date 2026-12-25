@@ -9,7 +9,7 @@
       <h1 class="exam-title">{{ title || exam?.name || '載入考卷中…' }}</h1>
       <p v-if="exam?.description" class="exam-description">{{ exam.description }}</p>
       <p class="exam-meta">
-        <span class="question-count">{{ exam?.questions?.length || 0 }} 題</span>
+        <span class="question-count">{{ count || `${exam?.questions?.length || 0} 題` }}</span>
         <span v-if="exam?.timeLimit" class="time-limit">{{ exam.timeLimit }} 分鐘</span>
       </p>
     </div>
@@ -24,7 +24,9 @@ defineProps({
   // 名稱拆得出類科和科目時，科目當標題、類科和年度當小標
   title: { type: String, default: '' },
   label: { type: String, default: '' },
-  photo: { type: String, default: '' }
+  photo: { type: String, default: '' },
+  // 有申論題時，兩種題型分開寫的題數
+  count: { type: String, default: '' }
 })
 defineEmits(['back'])
 </script>

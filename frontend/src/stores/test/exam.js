@@ -2,6 +2,9 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { examApi } from '@/api/test/exam'
 
+// 選擇題在前，申論題在後，各自保持原本的順序
+const byType = (questions) => [...questions.filter((q) => q.type !== 'essay'), ...questions.filter((q) => q.type === 'essay')]
+
 export const useExamStore = defineStore('exam-v2', () => {
   // ========== 列表區 ==========
   const exams = ref([])
@@ -66,7 +69,7 @@ export const useExamStore = defineStore('exam-v2', () => {
         order: q.order ?? i + 1,
         points: q.points ?? 1
       }))
-      examQuestions.value = questions
+      examQuestions.value = byType(questions)
       originQuestions.value = JSON.parse(JSON.stringify(questions))
 
       return data
@@ -141,12 +144,12 @@ export const useExamStore = defineStore('exam-v2', () => {
     const nextOrder = examQuestions.value.length
       ? Math.max(...examQuestions.value.map(q => q.order)) + 1
       : 1
-    examQuestions.value.push({
+    examQuestions.value = byType([...examQuestions.value, {
       ...question,
       order: nextOrder,
       points: question.points ?? 1,
       exam_question_id: null
-    })
+    }])
   }
 
   const removeQuestion = (questionId) => {

@@ -55,7 +55,7 @@
                 <!-- Exams Tab -->
                 <section v-if="currentTab === 'exams' && !quizMode">
                     <div v-if="loadingExams" class="loading">載入中...</div>
-                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :essay-exam-ids="essayExamIds" :deck="openedDeck"
+                    <ExamBoard v-else :exams="practiceExams" :my-exams="myExams" :essays="essays" :essay-counts="essayCounts" :deck="openedDeck"
                         :year="Number(route.query.year) || 0" @open="viewExam" @select="openDeck"
                         @open-essay="(id) => router.push({ name: 'Essay', params: { id } })"
                         @create="router.push('/exams/create')" />
@@ -206,7 +206,7 @@ const stats = reactive({ total_bank: 0, total_answered: 0, accuracy: 0, exam_cou
 const practiceExams = ref([])
 const myExams = ref([]) // 自己建立或寫過的考卷，帶著成績和未寫完的進度
 const essays = ref([])
-const essayExamIds = ref(new Set())
+const essayCounts = ref(new Map())
 const wrongQuestions = ref([])
 const bookmarks = ref([])
 const loadingExams = ref(false)
@@ -353,20 +353,20 @@ const loadData = async () => {
     loadingBookmarks.value = true
 
     try {
-        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers, paperExamIds] = await Promise.all([
+        const [statsRes, examsRes, wrongRes, bookmarkRes, myExamsRes, papers, counts] = await Promise.all([
             examStore.getExamStats().catch(() => ({ data: {} })),
             examStore.getPracticeExams({ page_size: 100 }).catch(() => ({ data: [] })),
             examStore.getWrongQuestions().catch(() => ({ data: [] })),
             examStore.getBookmarks().catch(() => ({ data: [] })),
             examService.getMyExams().catch(() => ({ data: [] })),
             essayService.getPapers().catch((e) => { console.error('載入申論題失敗:', e); return [] }),
-            essayService.getExamIds().catch((e) => { console.error('載入申論考卷失敗:', e); return new Set() })
+            essayService.getExamCounts().catch((e) => { console.error('載入申論考卷失敗:', e); return new Map() })
         ])
         Object.assign(stats, statsRes.data || {})
         practiceExams.value = Array.isArray(examsRes.data) ? examsRes.data : examsRes.data?.results || []
         myExams.value = myExamsRes.data
         essays.value = papers
-        essayExamIds.value = paperExamIds
+        essayCounts.value = counts
         wrongQuestions.value = wrongRes.data || []
         bookmarks.value = bookmarkRes.data || []
     } catch (e) {

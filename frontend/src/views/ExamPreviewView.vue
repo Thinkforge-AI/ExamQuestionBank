@@ -24,10 +24,10 @@
       />
 
       <!-- Exam Content -->
-      <div v-else-if="exam" class="exam-preview">
+      <div v-else-if="exam" class="exam-preview" :class="{ wide: essays.length }">
         <!-- Exam Header (Preview Mode) -->
         <div v-if="!isQuizActive && !showResults" class="start">
-          <ExamHeader :exam="normalizedExam" v-bind="headerText" @back="goBack" />
+          <ExamHeader :exam="normalizedExam" v-bind="headerText" :count="countText" @back="goBack" />
           <div class="modes">
             <button
               v-for="item in modeChoices"
@@ -64,7 +64,7 @@
           <div class="testing-header">
             <div class="testing-info">
               <strong>{{ MODE_NAMES[mode] }}</strong>
-              <span>第 {{ currentQuestionIndex + 1 }} / {{ totalQuestions }} 題</span>
+              <span>{{ positionText }}</span>
               <span v-if="lastSavedAt && syncState === 'local'" class="save-status" aria-live="polite">
                 <i class="bi bi-cloud-slash" aria-hidden="true"></i>
                 <span>進度先存在這台裝置，連上網路後會同步</span>
@@ -89,8 +89,15 @@
 
           <div class="testing-content">
             <div class="testing-main">
+              <EssayWorkspace
+                v-if="currentEssay"
+                class="essay"
+                :item="currentEssay"
+                :aids="mode === 'practice'"
+                @edit="editEssay"
+              />
               <QuestionDisplay
-                v-if="currentQuestion"
+                v-else-if="currentQuestion"
                 :question="normalizedCurrentQuestion"
                 :question-number="currentQuestionIndex + 1"
                 :selected-answer="userAnswers[currentQuestionIndex]"
@@ -148,14 +155,24 @@
 
         <!-- Results Panel -->
         <section v-if="showResults && examResults" class="results-panel" role="main" aria-label="成績">
-          <ScoreDisplay :results="normalizedResults" :title="mode === 'practice' ? '練習結果' : '模擬考成績'" :exam-name="exam.name">
+          <ScoreDisplay
+            :results="normalizedResults"
+            :title="mode === 'practice' ? '練習結果' : '模擬考成績'"
+            :exam-name="exam.name"
+            :essays="essays.length ? { written: writtenEssays.length, total: essays.length } : null"
+          >
             <ResultsActions
               :wrong-question-ids="normalizedResults.wrongQuestionIds"
               @retake-exam="handleRetakeExam"
               @return-to-list="goBack"
             />
           </ScoreDisplay>
-          <ResultsBreakdown :results="normalizedResults" />
+          <EssayResults v-if="resultEssays.length" :items="resultEssays" />
+          <ResultsBreakdown
+            v-if="normalizedResults.details.length"
+            :results="normalizedResults"
+            :title="essays.length ? '選擇題檢討' : undefined"
+          />
         </section>
       </div>
 
@@ -211,7 +228,7 @@
             </div>
             <div>
               <dt>停在</dt>
-              <dd>第 {{ savedAttempt.currentIndex + 1 }} 題</dd>
+              <dd>{{ positionOf(savedAttempt.currentIndex) }}</dd>
             </div>
           </dl>
           <p class="resume-note">{{ savedAttempt.mode === 'mock' ? '離開期間不計時。' : '' }}換一台裝置登入，也能接著寫。</p>
@@ -220,7 +237,7 @@
               交卷，看這次的成績
             </button>
             <button v-else class="btn btn-primary" @click="resumeAttempt">
-              繼續作答，從第 {{ savedAttempt.currentIndex + 1 }} 題開始
+              繼續作答，從{{ positionOf(savedAttempt.currentIndex) }}開始
             </button>
             <button class="btn btn-secondary" @click="nextMode = savedAttempt.mode; confirmingRestart = true">重新開始</button>
             <button class="btn btn-link" @click="showResumePrompt = false">先不要</button>
@@ -283,15 +300,17 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useExamStore } from '@/stores/examStore'
 import questionService from '@/services/questionService'
 import examService from '@/services/examService'
+import essayService from '@/services/essayService'
 import { useExamClock } from '@/composables/useExamClock'
 import { loadAttempt, saveAttempt, clearAttempt, fromServerAttempt, toServerProgress } from '@/lib/examAttemptStorage'
 import { formatWhen, formatSecondsLeft } from '@/lib/attemptFormat'
 import { examPhoto, parseExamName } from '@/lib/examName'
+import { newEssayItem } from '@/lib/essay'
 
 // Import components
 import ExamHeader from '@/components/exam/ExamHeader.vue'
@@ -303,6 +322,8 @@ import QuestionDisplay from '@/components/exam/QuestionDisplay.vue'
 import ScoreDisplay from '@/components/exam/ScoreDisplay.vue'
 import ResultsBreakdown from '@/components/exam/ResultsBreakdown.vue'
 import ResultsActions from '@/components/exam/ResultsActions.vue'
+import EssayResults from '@/components/exam/EssayResults.vue'
+import EssayWorkspace from '@/components/practice/EssayWorkspace.vue'
 import ErrorBoundary from '@/components/exam/ErrorBoundary.vue'
 
 const route = useRoute()
@@ -397,6 +418,79 @@ const currentQuestionOptions = computed(() => {
   return questionDetails.value[qId]?.options || []
 })
 
+// ---- 申論題，排在選擇題後面，題號自己從 1 開始 ----------------------------
+// 作答的文字和選擇題一樣放在 userAnswers，跟著進度一起保存
+const essays = ref([])
+const essayDrafts = new Map() // 申論作答頁存的草稿，題目 id 對到文字
+const choiceCount = computed(() => totalQuestions.value - essays.value.length)
+const currentEssay = computed(() => essays.value[currentQuestionIndex.value - choiceCount.value] || null)
+const writtenEssays = computed(() => essays.value.filter((item) => item.text.trim()))
+// 練習只看有寫的
+const resultEssays = computed(() => (mode.value === 'practice' ? writtenEssays.value : essays.value))
+
+const positionText = computed(() => {
+  if (!essays.value.length) return `第 ${currentQuestionIndex.value + 1} / ${totalQuestions.value} 題`
+  return currentEssay.value
+    ? `申論題 ${currentEssay.value.number} / ${essays.value.length}`
+    : `選擇題 ${currentQuestionIndex.value + 1} / ${choiceCount.value}`
+})
+const positionOf = (index) => {
+  if (!essays.value.length) return `第 ${index + 1} 題`
+  return index < choiceCount.value ? `選擇題第 ${index + 1} 題` : `申論題第 ${index - choiceCount.value + 1} 題`
+}
+const countText = computed(() => essays.value.length
+  ? [choiceCount.value && `${choiceCount.value} 題選擇`, `${essays.value.length} 題申論`].filter(Boolean).join('、')
+  : '')
+
+const loadEssays = async () => {
+  const ids = exam.value.exam_questions.filter(isEssay).map((eq) => eq.question)
+  if (!ids.length) return
+  const paper = await essayService.getQuestions(ids)
+  essays.value = paper.questions.map((question) => {
+    const item = newEssayItem(question, paper)
+    return reactive({ ...item, pastGrades: item.grades }) // 每一次的閱卷紀錄，新的在前
+  })
+  paper.answers.forEach(({ question_id: id, content }) => essayDrafts.set(id, content))
+}
+
+const setEssayAnswer = (index, text) => {
+  if (text.trim()) userAnswers.value[index] = text
+  else delete userAnswers.value[index]
+}
+
+const editEssay = (text) => {
+  currentEssay.value.text = text
+  setEssayAnswer(currentQuestionIndex.value, text)
+  persistExamState()
+}
+
+// 開始或接著寫時，把作答放進申論題。練習從之前的草稿接著寫，模擬考從空白開始
+const fillEssays = ({ fresh = false } = {}) => essays.value.forEach((item, i) => {
+  const index = choiceCount.value + i
+  const past = new Set(item.pastGrades.map(({ id }) => id))
+  item.pastGrades = [...item.grades.filter(({ id }) => !past.has(id)), ...item.pastGrades]
+  if (fresh) setEssayAnswer(index, mode.value === 'practice' ? essayDrafts.get(item.id) || '' : '')
+  Object.assign(item, { text: userAnswers.value[index] || '', grades: item.pastGrades, shown: 0, tab: 'question', error: '' })
+})
+
+// 交卷後存成那一題的草稿，之後在申論題那邊也找得到
+const saveEssayDrafts = async () => {
+  const saves = writtenEssays.value.map(async (item) => {
+    const draft = essayDrafts.get(item.id) || ''
+    if (draft === item.text) return
+    // 模擬考從空白開始寫，之前還沒閱卷的草稿接在後面，不要蓋掉
+    const keep = mode.value === 'mock' && draft.trim() && !item.pastGrades.some(({ answer }) => answer === draft.trim())
+    const content = keep ? `${item.text}\n\n（以下是之前的草稿）\n${draft}` : item.text
+    await essayService.saveAnswer(item.id, content)
+    essayDrafts.set(item.id, content)
+  })
+  const failed = (await Promise.allSettled(saves)).find(({ status }) => status === 'rejected')
+  if (failed) {
+    console.error('Could not save the essay drafts:', failed.reason)
+    quizMessage.value = '申論題的作答沒有存成草稿，離開前請先複製下來'
+  }
+}
+
 const answeredQuestionsSet = computed(() => {
   return new Set(Object.keys(userAnswers.value).map(Number))
 })
@@ -421,12 +515,12 @@ const headerText = computed(() => {
 const modeChoices = computed(() => {
   const minutes = Number(exam.value?.time_limit)
   return [
-    { mode: 'practice', icon: 'bi-pencil', desc: '不限時，每題答完馬上看答案' },
-    { mode: 'mock', icon: 'bi-stopwatch', desc: `${minutes > 0 ? `限時 ${minutes} 分鐘` : '不限時'}，交卷後才看答案，會記下成績` }
+    { mode: 'practice', icon: 'bi-pencil', desc: ['不限時', choiceCount.value && `${essays.value.length ? '選擇題' : '每題'}答完馬上看答案`, essays.value.length && '申論題可以 AI 閱卷和看解析'].filter(Boolean).join('，') },
+    { mode: 'mock', icon: 'bi-stopwatch', desc: [minutes > 0 ? `限時 ${minutes} 分鐘` : '不限時', choiceCount.value && `交卷後才看答案，會記下${essays.value.length ? '選擇題' : ''}成績`, essays.value.length && '申論題交卷後再 AI 閱卷'].filter(Boolean).join('，') }
   ].map((item) => {
     const saved = savedAttempt.value?.mode === item.mode && savedAttempt.value
     return saved
-      ? { ...item, name: `繼續${MODE_NAMES[item.mode]}`, desc: `上次寫到第 ${saved.currentIndex + 1} 題，已作答 ${saved.answeredCount} / ${totalQuestions.value} 題` }
+      ? { ...item, name: `繼續${MODE_NAMES[item.mode]}`, desc: `上次寫到${positionOf(saved.currentIndex)}，已作答 ${saved.answeredCount} / ${totalQuestions.value} 題` }
       : { ...item, name: MODE_NAMES[item.mode] }
   })
 })
@@ -447,6 +541,7 @@ const normalizedQuestions = computed(() => {
   if (!exam.value?.exam_questions) return []
   return exam.value.exam_questions.map((eq, index) => ({
     id: eq.id || eq.question,
+    essay: isEssay(eq),
     order: eq.order || index + 1,
     content: eq.question_content,
     subject: eq.question_subject,
@@ -482,7 +577,7 @@ const normalizedResults = computed(() => {
     score: examResults.value.score,
     correctCount: examResults.value.correct,
     totalCount: examResults.value.total,
-    percentage: Math.round((examResults.value.correct / examResults.value.total) * 100),
+    percentage: Math.round((examResults.value.correct / (examResults.value.total || 1)) * 100),
     duration: examResults.value.duration || 0,
     details: examResults.value.details || [],
     wrongQuestionIds: examResults.value.wrongQuestionIds || []
@@ -490,6 +585,8 @@ const normalizedResults = computed(() => {
 })
 
 // Methods
+const isEssay = ({ question_type: type }) => type === 'essay'
+
 const loadExam = async () => {
   isLoading.value = true
   error.value = null
@@ -497,19 +594,16 @@ const loadExam = async () => {
   
   try {
     const { data } = await examStore.getExam(route.params.id)
-    // 申論題的考卷用申論的作答頁
+    // 選擇題在前，申論題在後，各自照考卷的順序
     const questions = data?.exam_questions || []
-    if (questions.length && questions.every((question) => question.question_type === 'essay')) {
-      await router.replace({ name: 'Essay', params: { id: questions[0].question }, query: { exam: data.id } })
-      return
-    }
-    exam.value = data
-    await loadAllQuestionDetails()
+    exam.value = data && { ...data, exam_questions: [...questions.filter((eq) => !isEssay(eq)), ...questions.filter(isEssay)] }
+    await Promise.all([loadAllQuestionDetails(), exam.value && loadEssays()])
     
     // An unfinished attempt? Ask whether to continue instead of resuming silently.
     savedAttempt.value = await loadSavedAttempt()
     showResumePrompt.value = !!savedAttempt.value
   } catch (err) {
+    exam.value = null
     const friendlyError = createUserFriendlyError(err)
     error.value = friendlyError.message
     errorMessage.value = friendlyError.message
@@ -584,7 +678,7 @@ const loadAllQuestionDetails = async () => {
   if (!exam.value) return
   
   const loadPromises = exam.value.exam_questions.map(async (eq) => {
-    if (!eq.question) return
+    if (!eq.question || isEssay(eq)) return
     try {
       const { data } = await questionService.getQuestion(eq.question)
       questionDetails.value[eq.question] = data
@@ -632,6 +726,8 @@ const launchQuiz = () => {
   isQuizActive.value = true
   currentQuestionIndex.value = 0
   flaggedQuestions.value = new Set()
+  fillEssays({ fresh: true })
+  window.scrollTo({ top: 0, behavior: 'instant' })
   startClock(0)
   persistExamState()
 }
@@ -643,6 +739,7 @@ const applySavedAttempt = () => {
   userAnswers.value = { ...saved.answers }
   flaggedQuestions.value = new Set(saved.flagged)
   currentQuestionIndex.value = saved.currentIndex
+  fillEssays()
   attemptId.value = saved.attemptId
   attemptTimeLimitSeconds.value = saved.timeLimitSeconds
   startClock(saved.elapsedSeconds)
@@ -655,7 +752,8 @@ const resumeAttempt = async () => {
   const saved = applySavedAttempt()
   showResults.value = false
   isQuizActive.value = true
-  quizMessage.value = `已接著上次的進度，從第 ${saved.currentIndex + 1} 題開始`
+  window.scrollTo({ top: 0, behavior: 'instant' })
+  quizMessage.value = `已接著上次的進度，從${positionOf(saved.currentIndex)}開始`
   syncState.value = saved.attemptId ? 'synced' : 'local'
   claimOnNextSave = true // continuing here takes the attempt over from any other tab or device
   persistExamState()
@@ -756,13 +854,13 @@ const submitExam = async (autoSubmit = false) => {
   lastSavedAt.value = null
 
   let correct = 0
-  // Practice can stop anywhere: only the questions answered count
-  const total = isPractice ? answeredQuestionsSet.value.size : totalQuestions.value
+  // Practice can stop anywhere: only the questions answered count. Essays are graded separately.
+  const total = isPractice ? answeredQuestionsSet.value.size - writtenEssays.value.length : choiceCount.value
   const results = []
   const wrongQuestionIds = []
   
   exam.value.exam_questions.forEach((eq, index) => {
-    if (isPractice && userAnswers.value[index] == null) return
+    if (isEssay(eq) || (isPractice && userAnswers.value[index] == null)) return
     const qId = eq.question
     const questionData = questionDetails.value[qId]
     
@@ -801,7 +899,7 @@ const submitExam = async (autoSubmit = false) => {
     })
   })
   
-  const score = Math.round((correct / total) * 100)
+  const score = total ? Math.round((correct / total) * 100) : 0
   // Time actually spent answering (pauses while away are excluded)
   const durationSeconds = elapsedSeconds.value
   
@@ -815,12 +913,20 @@ const submitExam = async (autoSubmit = false) => {
   }
   
   // Show results immediately (don't wait for backend)
-  showResults.value = total > 0 // nothing answered in practice: back to the start
+  showResults.value = total > 0 || resultEssays.value.length > 0 // nothing answered in practice: back to the start
   window.scrollTo({ top: 0, behavior: 'instant' })
 
-  // Practice leaves no result: close its attempt so it is no longer offered as unfinished
-  if (isPractice) {
-    quizMessage.value = total > 0 ? '練習結束，這次不會記成績' : ''
+  // 之前的閱卷結果是別次寫的，模擬考只看這一次
+  if (!isPractice) essays.value.forEach((item) => { item.grades = item.pastGrades.filter(({ answer }) => answer === item.text.trim()) })
+  essays.value.forEach((item) => { item.tab = 'answer' })
+  saveEssayDrafts()
+
+  // Practice leaves no result, nor does a mock exam with only essays: close the attempt so
+  // it is no longer offered as unfinished
+  if (isPractice || !total) {
+    quizMessage.value = !isPractice
+      ? (autoSubmit ? '時間到，已自動交卷' : '已交卷')
+      : showResults.value ? '練習結束，這次不會記成績' : ''
     if (submittedAttemptId.value) {
       examService.abandonExamAttempt(submittedAttemptId.value)
         .catch((err) => console.warn('Could not close the practice attempt', err))
@@ -909,7 +1015,8 @@ const goBack = () => {
 
 // Keyboard navigation
 const handleKeyboardNavigation = (event) => {
-  if (!isQuizActive.value) return
+  // 在申論題打字、移動游標時不換題
+  if (!isQuizActive.value || event.target.closest('textarea, select, [role="tablist"]')) return
   
   switch (event.key) {
     case 'ArrowLeft':
@@ -1109,6 +1216,7 @@ onBeforeRouteLeave((to, from, next) => {
 
 // Lifecycle hooks
 onMounted(() => {
+  window.scrollTo({ top: 0, behavior: 'instant' }) // 從捲到下面的頁面過來時
   loadExam()
 
   // Handle browser refresh/close warning, and save progress whenever the page goes away
@@ -1230,6 +1338,26 @@ defineExpose({
   color: var(--text-primary);
   font-size: 18px;
   font-weight: 700;
+}
+
+.exam-preview.wide {
+  max-width: 1400px;
+}
+
+/* 上面有考卷資訊列、下面有換題按鈕，兩塊剛好放滿剩下的高度 */
+.essay {
+  --pane-top: calc(var(--header-height, 64px) + 64px);
+  --pane-gap: 218px;
+  margin-bottom: 12px;
+}
+
+.wide .testing-content {
+  grid-template-columns: minmax(0, 1fr) 240px;
+}
+
+.wide .results-panel,
+.wide .quiz-message.narrow {
+  max-width: 1200px;
 }
 
 /* Testing Interface */
@@ -1504,7 +1632,8 @@ defineExpose({
 
 /* 手機和平板：題目在最上面，換題的按鈕固定在底部，題號從底部拉出來 */
 @media (max-width: 1024px) {
-  .testing-content {
+  .testing-content,
+  .wide .testing-content {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1573,6 +1702,10 @@ defineExpose({
 }
 
 @media (max-width: 640px) {
+  .essay {
+    --pane-top: calc(var(--header-height, 64px) + 60px);
+  }
+
   .exam-preview {
     padding: 16px;
   }

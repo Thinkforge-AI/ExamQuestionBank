@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabase'
 import { groupPapers, parseEssaySource } from '@/lib/essay'
-import examService from '@/services/examService'
 
 const GRADE_COLUMNS = 'id, question_id, answer, score, max_score, feedback, created_at'
 
@@ -18,24 +17,14 @@ const callAI = async (body, fallback) => {
   throw new Error(detail?.error || fallback)
 }
 
-const readOriginalPaper = async (questionId) => {
-  const { source } = await read(supabase.from('question').select('source').eq('id', questionId).eq('type', 'essay').single())
-  const { exam } = parseEssaySource(source)
-  const questions = (await read(supabase.from('question').select('id, content, source')
-    .eq('type', 'essay').like('source', `${exam} 第%`)))
-    .map((question) => ({ ...question, ...parseEssaySource(question.source) }))
-    .sort((a, b) => a.number - b.number)
-  return { exam, questions }
-}
-
-// 題號照自訂考卷的順序，origin 留著原本是哪一份的第幾題
-const readCustomPaper = async (examId) => {
-  const { data } = await examService.getExam(examId)
-  const order = new Map(data.exam_questions.map(({ question }, index) => [question, index + 1]))
-  const questions = (await read(supabase.from('question').select('id, content, source').eq('type', 'essay').in('id', [...order.keys()])))
-    .map((question) => ({ ...question, ...parseEssaySource(question.source), origin: question.source, number: order.get(question.id) }))
-    .sort((a, b) => a.number - b.number)
-  return { exam: data.name, questions }
+const readMine = async (ids) => {
+  const [answers, grades, explanations] = await Promise.all([
+    read(supabase.from('essay_answer').select('question_id, content').in('question_id', ids)),
+    read(supabase.from('essay_grade').select(GRADE_COLUMNS).in('question_id', ids).not('score', 'is', null)
+      .order('created_at', { ascending: false })),
+    read(supabase.from('essay_explanation').select('question_id, content, laws').in('question_id', ids).not('content', 'is', null))
+  ])
+  return { answers, grades, explanations }
 }
 
 const essayService = {
@@ -50,23 +39,35 @@ const essayService = {
     return groupPapers(questions, new Set(answers.map((answer) => answer.question_id)), grades)
   },
 
-  // 放了申論題的自訂考卷 id
-  async getExamIds() {
+  // 放了申論題的考卷：考卷 id 對到有幾題申論
+  async getExamCounts() {
     const rows = await read(supabase.from('exam_question').select('exam_id, question!inner(type)').eq('question.type', 'essay'))
-    return new Set(rows.map((row) => row.exam_id))
+    const counts = new Map()
+    for (const { exam_id: id } of rows) counts.set(id, (counts.get(id) || 0) + 1)
+    return counts
   },
 
-  // 整份考卷：題目、自己的作答和之前的閱卷結果。有 examId 是自訂考卷，沒有就是這題原本的考卷
-  async getPaper(questionId, examId) {
-    const { exam, questions } = await (examId ? readCustomPaper(examId) : readOriginalPaper(questionId))
-    const ids = questions.map((question) => question.id)
-    const [answers, grades, explanations] = await Promise.all([
-      read(supabase.from('essay_answer').select('question_id, content').in('question_id', ids)),
-      read(supabase.from('essay_grade').select(GRADE_COLUMNS).in('question_id', ids).not('score', 'is', null)
-        .order('created_at', { ascending: false })),
-      read(supabase.from('essay_explanation').select('question_id, content, laws').in('question_id', ids).not('content', 'is', null))
+  // 這題原本那份考卷的所有題目，帶著自己的作答和之前的閱卷結果
+  async getPaper(questionId) {
+    const { source } = await read(supabase.from('question').select('source').eq('id', questionId).eq('type', 'essay').single())
+    const { exam } = parseEssaySource(source)
+    const questions = (await read(supabase.from('question').select('id, content, source')
+      .eq('type', 'essay').like('source', `${exam} 第%`)))
+      .map((question) => ({ ...question, ...parseEssaySource(question.source) }))
+      .sort((a, b) => a.number - b.number)
+    return { exam, questions, ...await readMine(questions.map(({ id }) => id)) }
+  },
+
+  // 考卷裡的申論題，照 ids 的順序。number 是在這份考卷的第幾題，origin 是原本的出處
+  async getQuestions(ids) {
+    const [rows, mine] = await Promise.all([
+      read(supabase.from('question').select('id, content, source').eq('type', 'essay').in('id', ids)),
+      readMine(ids)
     ])
-    return { exam, questions, answers, grades, explanations }
+    const questions = rows
+      .map((question) => ({ ...question, points: parseEssaySource(question.source)?.points, origin: question.source, number: ids.indexOf(question.id) + 1 }))
+      .sort((a, b) => a.number - b.number)
+    return { questions, ...mine }
   },
 
   async saveAnswer(questionId, content) {

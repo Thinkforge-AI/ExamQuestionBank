@@ -16,6 +16,24 @@ export const boldToHtml = (text = '') => text.replace(/\*\*(\S(?:[^*\n]*[^\s*])?
 // 字數不算空白和換行
 export const countWords = (text = '') => text.replace(/\s/g, '').length
 
+// 作答區要用的一題，見 EssayWorkspace
+export const newEssayItem = (question, { grades = [], explanations = [] } = {}) => ({
+  id: question.id,
+  number: question.number,
+  points: question.points,
+  origin: question.origin,
+  ...splitReference(question.content),
+  text: '',
+  grades: grades.filter((item) => item.question_id === question.id),
+  shown: 0, // 看第幾次的閱卷結果，新的在前
+  tab: 'question',
+  explanation: explanations.find((item) => item.question_id === question.id) || null,
+  explaining: false,
+  explainError: '',
+  grading: false,
+  error: ''
+})
+
 // 把題目組成考卷。answered 是寫過的題目 id；grades 新的在前，每題只看最近一次
 export const groupPapers = (questions, answered = new Set(), grades = []) => {
   const latest = new Map()

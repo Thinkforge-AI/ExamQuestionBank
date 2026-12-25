@@ -1,11 +1,9 @@
 <template>
   <section class="picker" aria-label="挑題目">
     <div class="filters">
-      <!-- 選擇題和申論題的作答方式、計分都不同，一份考卷只放一種 -->
       <div class="segments" role="group" aria-label="題型">
         <button v-for="item in QUESTION_TYPES" :key="item.key" type="button" :class="{ on: item.key === type }"
-          :aria-pressed="item.key === type" :disabled="!!lockedType && item.key !== lockedType"
-          :title="lockedType && item.key !== lockedType ? '一份考卷只能放一種題型' : undefined"
+          :aria-pressed="item.key === type"
           @click="type = item.key">{{ item.label }}</button>
       </div>
       <label class="search">
@@ -83,15 +81,13 @@ const FACETS = [{ key: 'category', label: '類科' }, { key: 'subject', label: '
 const AUTO_OPEN_QUESTIONS = 60
 
 const props = defineProps({
-  // 已經放了題目，就只能再挑同一種
-  lockedType: { type: String, default: undefined },
   addedIds: { type: Set, required: true },
   // 多了難度和標籤
   admin: { type: Boolean, default: false }
 })
 // add 帶著完整的題目，remove 只有 id
 const emit = defineEmits(['add', 'remove', 'preview'])
-const type = defineModel('type', { type: String, required: true })
+const type = ref('multipleChoice')
 
 // ---- 載入 -----------------------------------------------------------------
 const allPapers = ref([])
@@ -279,11 +275,6 @@ const describe = (paper) => {
 .segments button.on {
   background: var(--primary-soft);
   color: var(--primary-text);
-}
-
-.segments button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .filters {
