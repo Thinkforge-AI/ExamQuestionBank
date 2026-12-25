@@ -42,7 +42,9 @@ export const useQuestionStore = defineStore('question-v2', () => {
   }))
 
   // --- Actions ---
+  let latestSearch = 0
   const search = async () => {
+    const request = ++latestSearch
     loading.value = true
     error.value = null
     try {
@@ -51,13 +53,16 @@ export const useQuestionStore = defineStore('question-v2', () => {
         page: page.value,
         page_size: pageSize.value
       })
+      // 換篩選換得快時，較早送出的結果可能比較晚回來，不能蓋掉新的
+      if (request !== latestSearch) return
       questions.value = data?.results || []
       totalCount.value = data?.count || 0
     } catch (err) {
+      if (request !== latestSearch) return
       error.value = err.message
       throw err
     } finally {
-      loading.value = false
+      if (request === latestSearch) loading.value = false
     }
   }
 

@@ -7,12 +7,6 @@ vi.mock('@/api/test/question', () => ({
   questionApi: { getQuestionDetail: vi.fn(), getQuestions: vi.fn().mockResolvedValue({ results: [], count: 0 }) }
 }))
 vi.mock('@/api/test/exam', () => ({ examApi: { getExamDetail: vi.fn() } }))
-vi.mock('vue-chartjs', () => ({ Pie: { template: '<div />' } }))
-vi.mock('@/composables/useSticky', async () => {
-  const { ref } = await import('vue')
-  return { useSticky: () => ({ isSticky: ref(false) }) }
-})
-
 import { questionApi } from '@/api/test/question'
 import { useExamStore } from '@/stores/test/exam'
 import ExamEditView from './ExamEditView.vue'

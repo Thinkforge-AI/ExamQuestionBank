@@ -1,240 +1,146 @@
 <template>
-    <div class="exam-design-page">
-        <!-- Header -->
-        <header class="page-header" :class="{ 'has-changes': hasChanges }">
-            <div class="header-left">
-                <span v-if="hasChanges" class="unsaved-icon">⚠</span>
-                <h1 class="page-title">{{ examInfo?.id ? '編輯考卷' : '新增考卷' }}</h1>
-                <template v-if="hasChanges">
-                    <span class="unsaved-sep">·</span>
-                    <span class="unsaved-detail">{{ unsavedSummary }}</span>
-                </template>
+    <div class="exam-editor">
+        <header class="page-header">
+            <div class="head-text">
+                <h1>{{ examInfo?.id ? '編輯考卷' : '新增考卷' }}</h1>
+                <p v-if="hasChanges" class="unsaved" aria-live="polite">還沒儲存<span>：{{ unsavedSummary }}</span></p>
             </div>
-            <div class="header-right">
-                <template v-if="hasChanges">
-                    <button type="button" class="head-btn" :disabled="isSaving" @click="handleDiscard">捨棄</button>
-                    <button type="button" class="head-btn" :class="{ main: !isCustom }" :disabled="isSaving" @click="handleSave()">
-                        {{ isSaving ? '儲存中…' : '儲存' }}
-                    </button>
-                </template>
-                <button v-if="isCustom && examQuestions.length" type="button" class="head-btn main" :disabled="isSaving"
-                    @click="saveAndStart">{{ hasChanges ? '儲存並作答' : '開始作答' }}</button>
-            </div>
+            <button v-if="hasChanges" type="button" class="head-btn" :disabled="isSaving" @click="examStore.discardChanges()">捨棄</button>
+            <button v-if="hasChanges" type="button" class="head-btn" :class="{ main: !isCustom }" :disabled="isSaving" @click="handleSave()">
+                {{ isSaving ? '儲存中…' : '儲存' }}
+            </button>
+            <button v-if="isCustom && examQuestions.length" type="button" class="head-btn main" :disabled="isSaving"
+                @click="saveAndStart">{{ hasChanges ? '儲存並作答' : '開始作答' }}</button>
         </header>
 
-        <!-- Content Area -->
-        <main class="content-area">
-            <!-- Left Panel -->
-            <aside class="left-panel">
-                <!-- Exam Info Card -->
-                <section class="card info-card">
-                    <div class="card-header info-header">
-                        <div class="info-icon"></div>
-                        <h2 class="info-title">考卷資訊</h2>
-                    </div>
-                    <div v-if="examInfo" class="card-body form-body">
-                        <div class="form-group name-group">
-                            <label for="exam-name">名稱</label>
-                            <input id="exam-name" type="text" v-model.trim="examInfo.name" maxlength="200" />
-                        </div>
-                        <div class="form-group desc-group">
-                            <label for="exam-desc">說明</label>
-                            <textarea id="exam-desc" v-model="examInfo.description" placeholder="可以不填"></textarea>
-                        </div>
-                        <div v-if="questionType !== 'essay'" class="form-group time-group">
-                            <label for="exam-time">作答時間（分鐘，0 是不限時）</label>
-                            <input id="exam-time" type="number" min="0" v-model.number="examInfo.time_limit" />
-                        </div>
-                    </div>
-                </section>
+        <!-- 手機放不下兩欄，用分頁切換 -->
+        <div v-if="narrow" class="segments panes" role="group" aria-label="內容">
+            <button type="button" :class="{ on: pane === 'search' }" :aria-pressed="pane === 'search'" @click="pane = 'search'">挑題目</button>
+            <button type="button" :class="{ on: pane === 'exam' }" :aria-pressed="pane === 'exam'" @click="pane = 'exam'">這份考卷（{{ examQuestions.length }} 題）</button>
+        </div>
 
-                <!-- Stats Card -->
-                <section class="card stats-card">
-                    <div class="card-header stats-header">
-                        <h2 class="stats-title">統計</h2>
-                    </div>
-                    <div class="card-body stats-body">
-                        <div class="counters">
-                            <div class="counter-item">
-                                <span class="count">{{ statTotalQuestions }}</span>
-                                <span class="label">題數</span>
-                            </div>
-                            <div v-if="questionType !== 'essay'" class="counter-item">
-                                <span class="count">{{ statTotalScore }}</span>
-                                <span class="label">總分</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div v-if="examQuestions.length && questionType !== 'essay'" class="chart-container">
-                        <Pie id="statsChart" :data="questionDifficultyChartData" :options="chartOptions"></Pie>
-                    </div>
-                </section>
-            </aside>
-
-            <!-- Right Panel -->
-            <section class="right-panel">
-                <div ref="tabBarSentinel" class="sentinel"></div>
-                <!-- Tab Bar -->
-                <div class="tab-bar" :class="{ 'is-sticky': isTabBarSticky }">
-                    <div class="tab-group">
-                        <button class="tab-item" :class="{ active: activeTab === 'questions' }"
-                            @click="activeTab = 'questions'">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round">
-                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                            </svg>
-                            考卷題目
-                            <span class="tab-badge">{{ examQuestions.length }}</span>
-                        </button>
-                        <button class="tab-item" :class="{ active: activeTab === 'search' }"
-                            @click="activeTab = 'search'">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round">
-                                <circle cx="11" cy="11" r="8" />
-                                <path d="m21 21-4.3-4.3" />
-                            </svg>
-                            搜尋題庫
-                        </button>
-                    </div>
+        <main class="columns">
+            <!-- 挑題目 -->
+            <section v-show="!narrow || pane === 'search'" class="picker" aria-label="挑題目">
+                <div class="filters">
                     <!-- 選擇題和申論題的作答方式、計分都不同，一份考卷只放一種 -->
-                    <div v-if="activeTab === 'search'" class="tab-group types" role="group" aria-label="題型">
-                        <button v-for="type in QUESTION_TYPES" :key="type.key" type="button" class="tab-item"
-                            :class="{ on: type.key === questionType }" :aria-pressed="type.key === questionType"
-                            :disabled="!!examType && type.key !== examType"
+                    <div class="segments" role="group" aria-label="題型">
+                        <button v-for="type in QUESTION_TYPES" :key="type.key" type="button" :class="{ on: type.key === questionType }"
+                            :aria-pressed="type.key === questionType" :disabled="!!examType && type.key !== examType"
                             :title="examType && type.key !== examType ? '一份考卷只能放一種題型' : undefined"
                             @click="pickedType = type.key">{{ type.label }}</button>
                     </div>
-                </div>
-
-                <!-- 考卷題目 Tab -->
-                <template v-if="activeTab === 'questions'">
-                    <div class="toolbar">
-                        <div class="filter-row">
-                            <input type="text" class="search-box" placeholder="搜尋題目..." v-model="filterContent" />
-                            <select v-if="questionType !== 'essay'" class="filter-select" aria-label="難度" v-model="filterDifficulty">
-                                <option value="All Difficulty">所有難度</option>
-                                <option v-for="difficulty in QuestionDifficultyList" :key="difficulty" :value="difficulty">{{ difficultyLabel(difficulty) }}
-                                </option>
+                    <label class="search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input v-model="filters.search" type="search" placeholder="搜尋題目內容" aria-label="搜尋題目內容">
+                    </label>
+                    <select v-for="item in FACETS" :key="item.key" v-model="filters[item.key]" :aria-label="item.label"
+                        :class="{ on: filters[item.key] }">
+                        <option value="">全部{{ item.label }}</option>
+                        <option v-for="value in facets?.[item.options]" :key="value" :value="value">{{ value }}{{ item.unit }}</option>
+                    </select>
+                    <template v-if="!isCustom">
+                        <select v-if="questionType !== 'essay'" v-model="filters.difficulty" aria-label="難度" :class="{ on: filters.difficulty }">
+                            <option value="">全部難度</option>
+                            <option v-for="(label, key) in DIFFICULTIES" :key="key" :value="key">{{ label }}</option>
+                        </select>
+                        <div class="tags">
+                            <TagFilter v-model="filters.tags" :options="tagOptions" placeholder="標籤" />
+                            <select v-if="filters.tags.length > 1" v-model="filters.tag_mode" aria-label="標籤條件">
+                                <option value="or">符合任一標籤</option>
+                                <option value="and">符合全部標籤</option>
                             </select>
                         </div>
+                    </template>
+                </div>
+
+                <div class="results">
+                    <div class="results-head">
+                        <span aria-live="polite">{{ searchLoading && !results.length ? '載入中…' : `${totalCount} 題` }}</span>
+                        <button v-if="hasFilters" type="button" class="text-btn" @click="clearFilters">清除篩選</button>
+                        <button v-if="results.length" type="button" class="text-btn add-page" @click="togglePage">
+                            {{ pageAdded ? '移除本頁' : '加入本頁全部' }}
+                        </button>
                     </div>
+                    <p v-if="searchError" class="empty" role="alert">題目載入失敗。<button type="button" class="text-btn" @click="runSearch(page)">再試一次</button></p>
+                    <p v-else-if="!searchLoading && !results.length" class="empty">找不到題目，換個篩選條件試試。</p>
+                    <ul v-else :class="{ stale: searchLoading }">
+                        <li v-for="item in results" :key="item.id" :class="{ added: addedIds.has(item.id) }">
+                            <button type="button" class="pick" :aria-pressed="addedIds.has(item.id)" @click="toggleQuestion(item)">
+                                <i class="tick bi" :class="addedIds.has(item.id) ? 'bi-check-lg' : 'bi-plus-lg'" aria-hidden="true"></i>
+                                <span class="text">
+                                    <span class="content">{{ item.content }}</span>
+                                    <span class="meta">{{ metaOf(item) }}</span>
+                                </span>
+                            </button>
+                            <button type="button" class="text-btn" @click="previewQuestion = item">看全文</button>
+                        </li>
+                    </ul>
+                    <PaginationControl v-if="paginationState.totalPages > 1" compact :pagination-state="paginationState" :current-page="page"
+                        :page-size="pageSize" :is-loading="searchLoading" @page-change="changePage" />
+                </div>
+            </section>
 
-                    <TableList :showHeader="false" emptyText="還沒有題目" emptyHint="到「搜尋題庫」挑題目加進來" :itemUnit="'題'" :items="filterQuestions()"
-                        :columns="tableColumns" :row-class="getRowClass" :draggable="!sortKey && !isFiltering"
-                        :showPagination="examQuestions.length > 20"
-                        :sort-key="sortKey" :sort-order="sortOrder" @sort-change="handleSortChange"
-                        @reorder="handleReorder">
-                        <template #cell-content="{ item }">
-                            <div class="col-content">
-                                <div class="q-text">{{ item.content }}</div>
-                                <div class="q-meta" v-if="item.category && item.subject">{{ item.category }} •
-                                    {{ item.subject }}</div>
-                            </div>
-                        </template>
-                        <template #cell-difficulty="{ item }">
-                            <div class="col-diff">
-                                <span :class="'badge-' + item.difficulty">{{ difficultyLabel(item.difficulty) }}</span>
-                            </div>
-                        </template>
-                        <template #cell-points="{ item }">
-                            <input class="score-input" type="number" :value="item.points"
-                                @change="handUpdateScore(item.id, $event)" @click.stop @mousedown.stop />
-                        </template>
-                        <template #cell-actions="{ item }">
-                            <div class="col-actions">
-                                <button class="action-btn danger" title="移除題目"
-                                    @click.stop="handleToggleAddQuestion(item)">
-                                    <i class="bi bi-trash3"></i>
-                                </button>
-                            </div>
-                        </template>
-                        <template #selection-actions="{ selectedIds, clearSelection }">
-                            <button class="btn-warning btn-sm" @click="openBatchScore(selectedIds)">
-                                批次修改分數
-                            </button>
-                            <button class="btn-danger btn-sm"
-                                @click="handleBulkRemoveFromExam(selectedIds, clearSelection)">
-                                刪除題目
-                            </button>
-                        </template>
-                    </TableList>
-                </template>
+            <!-- 這份考卷 -->
+            <section v-if="examInfo" v-show="!narrow || pane === 'exam'" class="exam" aria-label="這份考卷">
+                <div class="fields">
+                    <label>
+                        名稱
+                        <input v-model.trim="examInfo.name" type="text" maxlength="200" placeholder="幫考卷取個名字">
+                    </label>
+                    <label v-if="questionType !== 'essay'">
+                        作答時間
+                        <span class="minutes"><input v-model.number="examInfo.time_limit" type="number" min="0" aria-label="作答時間，幾分鐘，0 是不限時"> 分鐘，0 是不限時</span>
+                    </label>
+                    <label v-if="!isCustom">
+                        說明
+                        <textarea v-model="examInfo.description" rows="2" placeholder="可以不填"></textarea>
+                    </label>
+                </div>
 
-                <!-- 搜尋題庫 Tab -->
-                <template v-if="activeTab === 'search'">
-                    <QuestionFilterPanel v-model="searchFilters" :loading="searchLoading"
-                        :total-count="searchTotalCount" :collapsible="true" :default-collapsed="narrow" title="篩選條件"
-                        :facets="facets" :show-difficulty-filter="questionType !== 'essay'"
-                        :show-question-type-filter="false" :show-tag-filter="!isCustom" @search="handleSearch" />
+                <div class="exam-head">
+                    <h2>題目</h2>
+                    <span>{{ examQuestions.length }} 題<template v-if="showPoints">，共 {{ totalScore }} 分</template></span>
+                    <template v-if="checked.length">
+                        <button v-if="showPoints" type="button" class="text-btn" @click="openBatchScore(checked)">改 {{ checked.length }} 題分數</button>
+                        <button type="button" class="text-btn danger" @click="removeChecked">移除 {{ checked.length }} 題</button>
+                    </template>
+                    <button v-else-if="!isCustom && examQuestions.length" type="button" class="text-btn" @click="checked = examQuestions.map((q) => q.id)">全選</button>
+                </div>
 
-                    <ItemList :items="searchResults" :loading="searchLoading" :show-header="false" :selectable="true"
-                        :show-select-all="true" item-unit="題" empty-text="找不到題目" empty-hint="換個篩選條件試試"
-                        content-field="content" :show-pagination="true" :page-size="searchPageSize"
-                        :current-page="searchCurrentPage" :paginationState="searchPaginationState"
-                        @update:selected-ids="handleSearchSelectedIdsChange" @item-click="handleSearchItemClick"
-                        @page-change="handleSearchPageChange" @size-change="handleSearchPageSizeChange">
-                        <template #item-badges="{ item }">
-                            <span class="badge badge-subject">{{ item.subject || '未分類' }}</span>
-                            <span v-if="item.difficulty && item.type !== 'essay'" class="badge" :class="'badge-' + item.difficulty">
-                                {{ difficultyLabel(item.difficulty) }}
-                            </span>
-                            <span v-for="tag in (item.tags || []).slice(0, 2)" :key="tag.id" class="badge badge-tag">
-                                {{ tag.name }}
-                            </span>
-                            <span v-if="(item.tags || []).length > 2" class="badge badge-more">
-                                +{{ item.tags.length - 2 }}
-                            </span>
-                        </template>
-                        <template #item-actions="{ item }">
-                            <button class="action-btn" title="檢視" @click.stop="handlePreviewQuestion(item)">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round">
-                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                                    <circle cx="12" cy="12" r="3" />
-                                </svg>
+                <p v-if="!examQuestions.length" class="empty">點{{ narrow ? '「挑題目」裡' : '左邊' }}的題目，就會加到這裡。</p>
+                <VueDraggable v-else :model-value="examQuestions" tag="ol" item-key="id" handle=".grip" :animation="150"
+                    @update="(event) => examStore.reorderQuestions(event.oldIndex, event.newIndex)">
+                    <template #item="{ element: item, index }">
+                        <li>
+                            <i class="grip bi bi-grip-vertical" title="拖曳排序" aria-hidden="true"></i>
+                            <input v-if="!isCustom" v-model="checked" type="checkbox" :value="item.id" :aria-label="`選取第 ${index + 1} 題`">
+                            <span class="number">{{ index + 1 }}</span>
+                            <button type="button" class="content" title="看全文" @click="previewQuestion = item">{{ item.content }}</button>
+                            <input v-if="showPoints" class="points" type="number" min="0" :value="item.points" :aria-label="`第 ${index + 1} 題分數`"
+                                @change="updateScore(item, $event)">
+                            <button type="button" class="remove" :aria-label="`移除第 ${index + 1} 題`" title="移除" @click="examStore.removeQuestion(item.id)">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
                             </button>
-                            <button class="action-btn action-btn-add" :class="{ added: isQuestionInExam(item) }"
-                                :title="isQuestionInExam(item) ? '已加入' : '加入考卷'"
-                                @click.stop="handleToggleAddQuestion(item)">
-                                <svg v-if="!isQuestionInExam(item)" xmlns="http://www.w3.org/2000/svg" width="16"
-                                    height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                    stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M5 12h14" />
-                                    <path d="M12 5v14" />
-                                </svg>
-                                <svg v-else xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                    stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                            </button>
-                        </template>
-                        <template #selection-actions="{ selectedIds, clearSelection }">
-                            <button class="btn-primary btn-sm"
-                                @click="handleBulkAddToExam(selectedIds, clearSelection)">
-                                加入考卷
-                            </button>
-                        </template>
-                    </ItemList>
-                </template>
+                        </li>
+                    </template>
+                </VueDraggable>
+
+                <p v-if="showPoints && difficultySummary" class="stats">難度：{{ difficultySummary }}</p>
             </section>
         </main>
     </div>
 
     <!-- Question Preview Modal -->
     <Teleport to="body">
-        <QuestionPreviewModal :visible="showPreviewModal" :question="previewQuestion"
-            :is-in-exam="previewQuestion ? isQuestionInExam(previewQuestion) : false" @close="showPreviewModal = false"
-            @add="handleAddPreviewedQuestion" />
+        <QuestionPreviewModal :visible="!!previewQuestion" :question="previewQuestion"
+            :is-in-exam="previewQuestion ? addedIds.has(previewQuestion.id) : false" @close="previewQuestion = null"
+            @add="examStore.addQuestion" />
     </Teleport>
 
     <!-- Batch Score Editor Modal -->
     <Teleport to="body">
-        <BatchScoreEditor v-if="showBatchScore" :questions="batchScoreQuestions" :exam-total-score="statTotalScore"
+        <BatchScoreEditor v-if="showBatchScore" :questions="batchScoreQuestions" :exam-total-score="totalScore"
             @close="showBatchScore = false" @applied="handleBatchScoreApplied" />
     </Teleport>
 
@@ -278,178 +184,45 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { storeToRefs } from 'pinia';
-import { useMediaQuery } from '@vueuse/core'
-import { Pie } from "vue-chartjs"
-import { Chart as ChartJS, Title, Tooltip, Legend, ArcElement } from 'chart.js';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useMediaQuery, watchDebounced } from '@vueuse/core'
+import VueDraggable from 'vuedraggable'
 
-import { useExamStore } from '@/stores/test/exam';
-import { useQuestionStore } from '@/stores/test/question';
-import { questionApi } from '@/api/test/question';
+import { questionApi } from '@/api/test/question'
+import { useExamStore } from '@/stores/test/exam'
+import { useQuestionStore } from '@/stores/test/question'
 import questionService from '@/services/questionService'
-import { QuestionDifficultyList } from '@/models/Question'
-
-import TableList from '@/components/common/TableList.vue'
-import ItemList from '@/components/common/ItemList.vue'
-import QuestionFilterPanel from '@/components/common/QuestionFilterPanel.vue'
-import QuestionPreviewModal from '@/components/QuestionPreviewModal.vue'
+import tagService from '@/services/tagService'
 import BatchScoreEditor from '@/components/BatchScoreEditor.vue'
+import QuestionPreviewModal from '@/components/QuestionPreviewModal.vue'
+import PaginationControl from '@/components/common/PaginationControl.vue'
+import TagFilter from '@/components/common/TagFilter.vue'
 
-import { useSticky } from '@/composables/useSticky'
-
-import "@/styles/main.scss";
-
-// ChartJS
-ChartJS.register(Title, Tooltip, Legend, ArcElement);
-
-// Route
-const route = useRoute();
-const router = useRouter();
-
-// Store
-const examStore = useExamStore();
-const questionStore = useQuestionStore();
-
-const {
-    examInfo, examQuestions,
-    hasChanges, questionChanges, unsavedSummary
-} = storeToRefs(examStore)
-
-const questionDifficultyChartData = computed(() => {
-    const qs = examQuestions.value || []
-    const easyCount = qs.filter(q => q.difficulty === 'easy').length;
-    const mediumCount = qs.filter(q => q.difficulty === 'normal').length;
-    const hardCount = qs.filter(q => q.difficulty === 'hard').length;
-    const insaneCount = qs.filter(q => q.difficulty === 'insane').length;
-
-    if (!qs.length) {
-        return {
-            datasets: [
-                {
-                    label: '暫無題目',
-                    data: [1],
-                    backgroundColor: ['#e5e7eb'],
-                    weight: 1,
-                }
-            ]
-        }
-    }
-
-    return {
-        labels: datasetLabels[0],
-        datasets: [
-            {
-                label: '難度分佈',
-                data: [easyCount, mediumCount, hardCount, insaneCount],
-                backgroundColor: ['#dcfce7', '#dbeafe', '#ffedd5', '#fee2e2'],
-                weight: 1,
-            }
-        ],
-    };
-});
-
-const datasetLabels = [
-    ['簡單', '普通', '困難', '地獄'],
+const QUESTION_TYPES = [{ key: 'multipleChoice', label: '選擇題' }, { key: 'essay', label: '申論題' }]
+const DIFFICULTIES = { easy: '簡單', normal: '普通', hard: '困難', insane: '地獄' }
+const FACETS = [
+    { key: 'category', label: '類科', options: 'categories' },
+    { key: 'subject', label: '科目', options: 'subjects' },
+    { key: 'year', label: '年度', options: 'years', unit: ' 年' }
 ]
 
-const chartOptions = {
-    responsive: true,
-    plugins: {
-        legend: {
-            position: 'bottom',
-            labels: {
-                generateLabels: (chart) => {
-                    const datasets = chart.data.datasets
-                    if (!datasets.length) return []
-                    if (!examQuestions.value.length) return []
-                    const items = []
-                    datasets.forEach((ds, di) => {
-                        const labels = datasetLabels[di] || []
-                        labels.forEach((label, i) => {
-                            const meta = chart.getDatasetMeta(di)
-                            const hidden = meta.data[i] ? meta.data[i].hidden : false
-                            items.push({
-                                text: label,
-                                fillStyle: ds.backgroundColor[i],
-                                strokeStyle: ds.backgroundColor[i],
-                                hidden,
-                                datasetIndex: di,
-                                index: i,
-                            })
-                        })
-                    })
-                    return items
-                },
-            },
-            onClick: (_e, legendItem, legend) => {
-                const { datasetIndex, index } = legendItem
-                const meta = legend.chart.getDatasetMeta(datasetIndex)
-                const item = meta.data[index]
-                if (item) {
-                    item.hidden = !item.hidden
-                    legend.chart.update()
-                }
-            },
-        },
-        tooltip: {
-            callbacks: {
-                title: (items) => {
-                    if (!items.length) return ''
-                    const { datasetIndex, dataIndex } = items[0]
-                    return !examQuestions.value.length ? '' : datasetLabels[datasetIndex]?.[dataIndex] || ''
-                },
-                label: (ctx) => {
-                    const label = datasetLabels[ctx.datasetIndex]?.[ctx.dataIndex] || ''
-                    const value = ctx.raw || 0
-                    return !examQuestions.value.length ? ' 暫無題目' : ` ${label}: ${value} 題`
-                }
-            }
-        }
-    },
-    cutout: '30%',
-}
-
-// Tab - 題庫 / 搜尋
-const activeTab = ref('questions')
-const narrow = useMediaQuery('(max-width: 900px)')
-const tabBarSentinel = ref(null)
-const { isSticky: isTabBarSticky } = useSticky(tabBarSentinel)
-
-// Filters
-const filterContent = ref('');
-const filterDifficulty = ref('All Difficulty');
-
-// Search tab state
-const searchFilters = ref({
-    category: '',
-    subject: '',
-    difficulty: '',
-    year: '',
-    search: '',
-    tags: [],
-    tag_mode: 'or'
-})
+const route = useRoute()
+const router = useRouter()
+const examStore = useExamStore()
+const questionStore = useQuestionStore()
+const { examInfo, examQuestions, hasChanges, questionChanges, unsavedSummary } = storeToRefs(examStore)
 const {
-    questions: searchResults,
-    loading: searchLoading,
-    totalCount: searchTotalCount,
-    page: searchCurrentPage,
-    pageSize: searchPageSize,
-    paginationState: searchPaginationState
+    questions: results, loading: searchLoading, error: searchError, totalCount, page, pageSize, paginationState
 } = storeToRefs(questionStore)
-const searchSelectedIds = ref([])
 
-const difficultyLabel = (d) => {
-    const map = { easy: '簡單', normal: '普通', hard: '困難', insane: '地獄' }
-    return map[d] || d || '未知'
-}
-
-// ---- 題型 ----
-// 管理員的考卷和使用者的自訂考卷共用這一頁，自訂考卷多一個直接作答的按鈕
+// 管理員的考卷和使用者的自訂考卷共用這一頁：管理員多了分數、標籤和統計，自訂考卷多了直接作答
 const isCustom = computed(() => !route.path.startsWith('/admin'))
-const QUESTION_TYPES = [{ key: 'multipleChoice', label: '選擇題' }, { key: 'essay', label: '申論題' }]
+const narrow = useMediaQuery('(max-width: 900px)')
+const pane = ref('search')
+
+// ---- 題型 -----------------------------------------------------------------
 const pickedType = ref('multipleChoice')
 // 已經放了題目，就只能再加同一種
 const examType = computed(() => {
@@ -459,9 +232,17 @@ const examType = computed(() => {
 const questionType = computed(() => examType.value || pickedType.value)
 watch(examType, (type) => { if (type) pickedType.value = type })
 
+const showPoints = computed(() => !isCustom.value && questionType.value !== 'essay')
+
+// ---- 挑題目 ---------------------------------------------------------------
+const emptyFilters = () => ({ category: '', subject: '', year: '', difficulty: '', search: '', tags: [], tag_mode: 'or' })
+const filters = ref(emptyFilters())
+const hasFilters = computed(() => Object.entries(filters.value).some(([key, value]) => key !== 'tag_mode' && value.length !== 0))
+const clearFilters = () => { filters.value = emptyFilters() }
+
 const facets = ref(null)
-const loadFacets = async () => {
-    const type = questionType.value
+const loadFacets = async (type) => {
+    facets.value = null
     try {
         const result = await questionService.getFacets(type)
         if (type === questionType.value) facets.value = result
@@ -470,81 +251,73 @@ const loadFacets = async () => {
     }
 }
 
-const handleSearch = async () => {
-    const f = searchFilters.value
-    questionStore.setFilters({
-        subject: f.subject || null,
-        difficulty: f.difficulty || null,
-        type: questionType.value,
-        year: f.year || null,
-        keyword: f.search || null,
-        category: f.category || null,
-        tag_ids: f.tags?.length ? f.tags.map(t => t.id ?? t) : null,
-        tag_mode: f.tag_mode || 'or',
-    })
-    await questionStore.goToPage(1).catch((err) => console.error('搜尋題目失敗:', err))
+const tagOptions = ref([])
+const loadTags = async () => {
+    try {
+        const { data } = await tagService.getTags({ limit: 200 })
+        tagOptions.value = Array.isArray(data) ? data : data?.results || []
+    } catch (err) {
+        console.error('載入標籤失敗:', err)
+    }
 }
 
-// 切到搜尋題庫就先列出題目，換題型要重選篩選；關鍵字等按下搜尋才找
-watch([activeTab, questionType], ([tab, type], [, oldType]) => {
-    if (type !== oldType) {
-        facets.value = null
-        searchFilters.value = { ...searchFilters.value, category: '', subject: '', difficulty: '', year: '' }
-    }
-    if (tab !== 'search') return
-    if (!facets.value) loadFacets()
-    handleSearch()
-})
-watch(() => {
-    const { category, subject, difficulty, year, tags, tag_mode } = searchFilters.value
-    return JSON.stringify([category, subject, difficulty, year, tags, tag_mode])
-}, () => { if (activeTab.value === 'search') handleSearch() })
-const handleSearchPageChange = (page) => questionStore.goToPage(page)
-const handleSearchPageSizeChange = (size) => questionStore.setPageSize(size)
-const handleSearchSelectedIdsChange = (ids) => { searchSelectedIds.value = ids }
-const handleSearchItemClick = (item) => { handlePreviewQuestion(item) }
+const runSearch = (target = 1) => {
+    const { search, tags, ...rest } = filters.value
+    questionStore.setFilters({
+        category: rest.category || null,
+        subject: rest.subject || null,
+        year: rest.year || null,
+        difficulty: rest.difficulty || null,
+        tag_mode: rest.tag_mode,
+        type: questionType.value,
+        keyword: search.trim() || null,
+        tag_ids: tags.length ? tags.map((tag) => tag.id) : null
+    })
+    return questionStore.goToPage(target).catch((err) => console.error('搜尋題目失敗:', err))
+}
+const changePage = async (target) => {
+    await runSearch(target)
+    window.scrollTo({ top: 0 })
+}
 
-// --- Question Preview Modal ---
-const showPreviewModal = ref(false)
+// 換題型要重選篩選；選單一選就更新，打字停下來才找
+watch(questionType, (type) => {
+    filters.value = { ...emptyFilters(), search: filters.value.search }
+    loadFacets(type)
+})
+const searchKey = computed(() => {
+    const { search, ...rest } = filters.value
+    return JSON.stringify([questionType.value, rest])
+})
+watch(searchKey, () => runSearch())
+watchDebounced(() => filters.value.search.trim(), () => runSearch(), { debounce: 300 })
+
+const metaOf = ({ subject, year, category }) => [subject, year && `${year} 年`, category].filter(Boolean).join('　')
+
+const addedIds = computed(() => new Set(examQuestions.value.map((question) => question.id)))
+const toggleQuestion = (item) => {
+    if (addedIds.value.has(item.id)) examStore.removeQuestion(item.id)
+    else examStore.addQuestion(item)
+}
+const pageAdded = computed(() => results.value.every((item) => addedIds.value.has(item.id)))
+const togglePage = () => {
+    const items = [...results.value]
+    if (pageAdded.value) items.forEach((item) => examStore.removeQuestion(item.id))
+    else items.forEach((item) => examStore.addQuestion(item))
+}
+
 const previewQuestion = ref(null)
 
-const handlePreviewQuestion = (item) => {
-    previewQuestion.value = item
-    showPreviewModal.value = true
-}
+// ---- 這份考卷 -------------------------------------------------------------
+const checked = ref([]) // 管理員勾選的題目，用來一次改分數或移除
+watch(addedIds, (ids) => { checked.value = checked.value.filter((id) => ids.has(id)) })
+const removeChecked = () => [...checked.value].forEach((id) => examStore.removeQuestion(id))
 
-const handleAddPreviewedQuestion = (question) => {
-    if (!isQuestionInExam(question)) {
-        examStore.addQuestion(question)
-    }
-}
-const isQuestionInExam = (item) => {
-    return (examQuestions.value || []).some(q => q.id == item.id)
-}
-const handleToggleAddQuestion = (item) => {
-    if (isQuestionInExam(item)) {
-        examStore.removeQuestion(item.id)
-    } else {
-        examStore.addQuestion(item)
-    }
-}
-const handleBulkAddToExam = (selectedIds, clearSelection) => {
-    selectedIds.forEach(id => {
-        const question = searchResults.value.find(q => q.id === id)
-        if (question && !isQuestionInExam(question)) {
-            examStore.addQuestion(question)
-        }
-    })
-    clearSelection()
-}
-const handleBulkRemoveFromExam = (selectedIds, clearSelection) => {
-    selectedIds.forEach(id => {
-        const question = examQuestions.value.find(q => q.id === id)
-        if (question) {
-            examStore.removeQuestion(question.id)
-        }
-    })
-    clearSelection()
+const totalScore = computed(() => examQuestions.value.reduce((total, question) => total + question.points, 0))
+const updateScore = (item, event) => {
+    const points = Number(event.target.value)
+    if (event.target.value !== '' && points >= 0) examStore.updateQuestionPoints(item.id, points)
+    else event.target.value = item.points
 }
 
 // ---- Batch Score ----
@@ -561,78 +334,40 @@ const handleBatchScoreApplied = ({ points, questionIds }) => {
     showBatchScore.value = false
 }
 
-function filterQuestions() {
-    let questions = sortedQuestions.value;
-    if (filterContent.value) {
-        questions = questions.filter(question => question.content.toLowerCase().includes(filterContent.value.toLowerCase()));
-    }
-    if (filterDifficulty.value != "All Difficulty") {
-        questions = questions.filter(question => question.difficulty == filterDifficulty.value);
-    }
-    return questions;
-}
+const difficultySummary = computed(() => Object.entries(DIFFICULTIES)
+    .map(([key, label]) => [label, examQuestions.value.filter((question) => question.difficulty === key).length])
+    .filter(([, count]) => count)
+    .map(([label, count]) => `${label} ${count} 題`)
+    .join('　'))
 
-// Sorting
-const sortKey = ref('');
-const sortOrder = ref('');
-
-const handleSortChange = ({ key, order }) => {
-    sortKey.value = key
-    sortOrder.value = order
-}
-
-const isFiltering = computed(() => !!filterContent.value || filterDifficulty.value !== 'All Difficulty')
-
-const sortedQuestions = computed(() => {
-    if (!sortKey.value) return examQuestions.value
-    return [...examQuestions.value].sort((a, b) => {
-        const aVal = a[sortKey.value]
-        const bVal = b[sortKey.value]
-        if (aVal == null || bVal == null) return 0
-        const cmp = typeof aVal === 'string' ? aVal.localeCompare(bVal) : aVal - bVal
-        return sortOrder.value === 'asc' ? cmp : -cmp
-    })
-});
-
-// Reorder
-const handleReorder = (change) => {
-    examStore.reorderQuestions(change.fromIndex, change.toIndex)
-}
-
-// Table Columns
-const tableColumns = computed(() => [
-    { key: 'order', label: '#', width: '44px', align: 'center', sortable: true },
-    { key: 'content', label: '題目', width: 'minmax(0, 1fr)', sortable: true },
-    ...(questionType.value === 'essay' ? [] : [
-        { key: 'difficulty', label: '難度', width: '64px', align: 'center', sortable: true },
-        { key: 'points', label: '分數', width: '72px', align: 'center', sortable: true }
-    ]),
-    { key: 'actions', label: '移除', width: '48px', align: 'center' }
-]);
-
-// Stats
-const statTotalQuestions = computed(() => (examQuestions.value || []).length);
-const statTotalScore = computed(() => (examQuestions.value || []).reduce((total, q) => total + q.points, 0));
-
-// Methods
+// ---- 載入和儲存 -----------------------------------------------------------
 onMounted(async () => {
-    const examId = route.params.id ? Number(route.params.id) : null;
+    window.addEventListener('beforeunload', beforeUnloadHandler)
+    if (!isCustom.value) loadTags()
+    const examId = Number(route.params.id)
     if (examId) {
         try {
-            await examStore.loadExam(examId);
+            await examStore.loadExam(examId)
+            pane.value = 'exam'
         } catch (error) {
-            console.log("Error fetching exam:", error);
+            console.error('載入考卷失敗:', error)
+            alert('考卷載入失敗，請重新整理再試一次。')
         }
     } else {
         const today = new Date()
         examStore.initNewExam(isCustom.value
             ? { name: `自訂考卷 ${today.getMonth() + 1}/${today.getDate()}`, time_limit: 0 }
-            : { time_limit: 60 });
-        await preloadQuestions(route.query.preload_questions);
-        // 空的考卷直接從挑題目開始
-        if (!examQuestions.value.length) activeTab.value = 'search'
+            : { time_limit: 60 })
+        await preloadQuestions(route.query.preload_questions)
+        if (examQuestions.value.length) pane.value = 'exam'
     }
-});
+    if (!facets.value) loadFacets(questionType.value)
+    runSearch()
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', beforeUnloadHandler)
+    questionStore.resetFilters()
+})
 
 // A new exam can open with questions already picked (隨機模擬考, 練習模式),
 // passed as ?preload_questions=1,2,3. They count as unsaved additions.
@@ -650,20 +385,6 @@ const preloadQuestions = async (param) => {
         }
     })
     if (failed) alert(`有 ${failed} 題載入失敗，沒有加入考卷。`)
-}
-
-const handUpdateScore = (id, event) => {
-    const points = Number(event.target.value)
-    if (points >= 0) {
-        examStore.updateQuestionPoints(id, points)
-    } else {
-        const q = (examQuestions.value || []).find(q => q.id === id)
-        if (q) event.target.value = q.points
-    }
-}
-
-const handleDiscard = () => {
-    examStore.discardChanges()
 }
 
 const isSaving = ref(false)
@@ -734,92 +455,52 @@ const beforeUnloadHandler = (e) => {
         e.returnValue = ''
     }
 }
-onMounted(() => window.addEventListener('beforeunload', beforeUnloadHandler))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnloadHandler))
-
-const getRowClass = (item) => {
-    const c = questionChanges.value
-    if (c.addedQuestions.some(q => q.id === item.id)) return 'row-added'
-    if (c.removedQuestions.some(q => q.id === item.id)) return 'row-removed'
-    if (c.orderChanged.some(q => q.id === item.id)) return 'row-modified'
-    if (c.scoreChanged.some(q => q.id === item.id)) return 'row-modified'
-    return ''
-}
 </script>
 
 <style scoped>
-/* Reset & Base */
-* {
-    box-sizing: border-box;
+.exam-editor {
+    --side-top: calc(var(--header-height, 64px) + 60px);
+    min-height: calc(100vh - var(--header-height, 64px));
+    background: var(--bg-page);
+    color: var(--text-primary);
 }
 
-.exam-design-page {
-    width: 100%;
-    min-height: 100vh;
-    background-color: var(--bg-page);
-    font-family: 'Inter', sans-serif;
-    display: flex;
-    flex-direction: column;
-}
-
-/* Header */
 .page-header {
-    min-height: 56px;
-    background-color: var(--surface);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    gap: 12px;
     position: sticky;
-    top: var(--header-height);
-    z-index: 100;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 24px;
-    transition: background-color 0.3s, border-color 0.3s;
-}
-
-.page-header.has-changes {
-    background-color: var(--warning-soft);
-    border-bottom: 2px solid var(--warning);
-}
-
-.header-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-
-.page-header.has-changes .page-title {
-    font-size: 16px;
-    color: var(--warning);
-}
-
-.unsaved-icon {
-    font-size: 16px;
-    flex-shrink: 0;
-}
-
-.unsaved-sep {
-    font-size: 16px;
-    color: var(--warning);
-}
-
-.unsaved-detail {
-    font-size: 13px;
-    color: var(--warning);
-    white-space: nowrap;
-}
-
-.header-right {
+    z-index: 20;
+    top: var(--header-height, 64px);
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-shrink: 0;
+    min-height: 60px;
+    padding: 8px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.head-text {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+    min-width: 0;
+}
+
+h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.unsaved {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
 }
 
 .head-btn {
-    min-height: 36px;
+    min-height: 40px;
     padding: 0 16px;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
@@ -850,551 +531,389 @@ const getRowClass = (item) => {
     cursor: default;
 }
 
-.breadcrumb {
-    font-size: 14px;
-    color: var(--text-secondary);
-    margin-bottom: 2px;
-}
-
-.page-title {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
-/* Content Area */
-.content-area {
-    flex: 1;
-    padding: 24px;
-    display: flex;
-    gap: 24px;
-}
-
-/* Left Panel */
-.left-panel {
-    flex-shrink: 0;
-    width: 340px;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
-.card {
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-    /* For rounded corners with header */
-    display: flex;
-    flex-direction: column;
-}
-
-/* Info Card */
-.info-header {
-    height: 50px;
-    background-color: var(--surface);
-    padding: 0 20px;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-}
-
-.info-icon {
-    display: none;
-}
-
-.info-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
-.form-body {
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
     gap: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px 24px;
 }
 
-.form-group {
+.segments {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.form-group label {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-secondary);
-}
-
-.form-group input,
-.form-group textarea {
-    padding: 8px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    font-size: 14px;
-    color: var(--text-primary);
-}
-
-.form-group textarea {
-    resize: vertical;
-    min-height: 80px;
-}
-
-.form-actions {
-    display: flex;
-    gap: 12px;
-    margin-top: 12px;
-}
-
-.btn-primary {
-    background-color: var(--primary);
-    color: var(--on-primary);
-    border: none;
-    padding: 8px 16px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 500;
-}
-
-.btn-secondary {
-    background-color: var(--surface);
-    color: var(--text-secondary);
-    border: 1px solid var(--border-strong);
-    padding: 8px 16px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 500;
-}
-
-/* Stats Card */
-.stats-header {
-    height: 50px;
-    background-color: var(--surface);
-    padding: 0 20px;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-}
-
-.stats-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
-.stats-body {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.counters {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.counter-item {
-    flex: 1;
-    background-color: var(--bg-page);
-    border-radius: 8px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-.count {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--primary-text);
-}
-
-.label {
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-
-/* Right Panel */
-.right-panel {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-/* Sentinel */
-.sentinel {
-    height: 1px;
-    margin-bottom: -17px; /* 不佔位置，左右兩邊的上緣才會對齊 */
-}
-
-/* Tab Bar */
-.tab-bar {
-    position: sticky;
-    top: calc(var(--header-height) + 56px);
-    z-index: 100;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 4px 6px;
-    display: flex;
-    align-items: center;
-    transition: box-shadow 0.2s ease, border-radius 0.2s ease;
-}
-
-.tab-bar.is-sticky {
-    border-radius: 0 0 12px 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-}
-
-
-.tab-group {
-    display: flex;
-    align-items: center;
     gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
 }
 
-.tab-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    border: none;
-    border-radius: 8px;
+.segments button {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 7px;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
-    transition: all 0.2s;
 }
 
-.tab-item:hover {
-    background: var(--surface-muted);
-    color: var(--text-primary);
-}
-
-.tab-item.active {
-    background: var(--primary);
-    color: var(--on-primary);
-    font-weight: 600;
-}
-
-.tab-item.active svg {
-    color: white;
-}
-
-.tab-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
-    background: var(--surface-muted);
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.tab-item.active .tab-badge {
-    background: rgba(255, 255, 255, 0.2);
-    color: white;
-}
-
-.types {
-    margin-left: auto;
-}
-
-.types .tab-item.on {
+.segments button.on {
     background: var(--primary-soft);
     color: var(--primary-text);
-    font-weight: 600;
 }
 
-.types .tab-item:disabled {
+.segments button:disabled {
     opacity: 0.45;
     cursor: not-allowed;
 }
 
-/* Toolbar */
-.toolbar {
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 20px;
+/* ---- 挑題目 ---- */
+.filters {
     display: flex;
-    flex-direction: column;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
 }
 
-.filter-row {
-    display: flex;
-    gap: 12px;
+.search {
+    position: relative;
+    flex: 1 1 180px;
 }
 
-.search-box {
-    flex: 2;
-    height: 40px;
-    padding: 0 12px;
-    background-color: var(--bg-page);
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-}
-
-.filter-select {
-    flex: 1;
-    height: 40px;
-    padding: 0 12px;
-    background-color: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-}
-
-/* Search Results Badges */
-.badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.5;
-}
-
-.badge-subject {
-    background: var(--primary);
-    color: var(--on-primary);
-}
-
-.badge-tag {
-    background: var(--surface-muted);
+.search i {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
     color: var(--text-secondary);
-    border: 1px solid var(--border);
 }
 
-.badge-more {
-    background: var(--bg-page);
-    color: var(--text-muted);
-    border: 1px solid var(--border);
+.search input[type='search'] {
+    padding-left: 38px;
 }
 
-.badge-easy {
-    background: var(--success-soft);
-    color: var(--success);
+.filters select {
+    flex: 0 1 132px;
+    min-width: 0;
 }
 
-.badge-normal {
-    background: var(--primary-soft);
+.filters select.on {
+    border-color: var(--primary);
     color: var(--primary-text);
 }
 
-.badge-hard {
-    background: var(--danger-soft);
+.tags :deep(.multiselect__tags) {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.tags {
+    display: flex;
+    flex: 1 1 200px;
+    gap: 8px;
+}
+
+input:not([type='checkbox']),
+select,
+textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 400;
+}
+
+textarea {
+    display: block;
+    padding: 8px 12px;
+    resize: vertical;
+}
+
+.results,
+.exam {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.results-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 16px;
+    color: var(--text-secondary);
+    font-size: 15px;
+}
+
+.add-page {
+    margin-left: auto;
+}
+
+.text-btn {
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--primary-text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.text-btn:hover {
+    text-decoration: underline;
+}
+
+.text-btn.danger {
     color: var(--danger);
 }
 
-.badge-insane {
-    background: var(--icon-purple-bg);
-    color: #86198f;
+ul,
+ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-/* Action Buttons in Search Results */
-.action-btn-add {
-    background: var(--primary);
-    color: var(--on-primary);
-    border-color: var(--primary);
+.stale {
+    opacity: 0.55;
 }
 
-.action-btn-add:hover {
-    background: var(--primary-hover) !important;
-    color: var(--on-primary) !important;
-    border-color: #35527a !important;
+.results li {
+    display: flex;
+    align-items: center;
+    padding-right: 10px;
+    border-top: 1px solid var(--border);
 }
 
-.action-btn-add.added {
-    background: var(--primary);
-    color: var(--on-primary);
-    border-color: var(--primary);
-    opacity: 0.6;
+.results li:hover {
+    background: var(--bg-page);
 }
 
-.btn-sm {
-    padding: 6px 14px;
-    font-size: 13px;
+.results li.added {
+    background: var(--primary-soft);
+}
+
+.pick {
+    display: flex;
+    flex: 1;
+    gap: 14px;
+    min-width: 0;
+    padding: 14px 8px 14px 16px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tick {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border-strong);
     border-radius: 8px;
-}
-
-/* Question List */
-.question-list {
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.list-header {
-    height: 44px;
-    background-color: var(--bg-page);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    padding: 0 16px;
-    font-size: 14px;
-    font-weight: 500;
     color: var(--text-secondary);
+    font-size: 14px;
 }
 
-.list-row {
-    height: 64px;
-    background-color: var(--surface);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    padding: 0 16px;
-    color: var(--text-primary);
+.added .tick {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
 }
 
-/* Columns */
-.col-checkbox {
-    width: 40px;
-    display: flex;
-    justify-content: center;
+.text {
+    min-width: 0;
 }
 
-.col-content {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-}
-
-.q-text {
+.content {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.meta {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-secondary);
     font-size: 14px;
-    color: var(--text-primary);
-    font-weight: 500;
 }
 
-.q-meta {
-    font-size: 12px;
-    color: var(--text-muted);
-}
-
-.col-type {
-    width: 80px;
-    text-align: center;
-}
-
-.col-diff {
-    width: 80px;
-    text-align: center;
-}
-
-.score-input {
-    width: 56px;
-    text-align: center;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 4px 0;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-primary);
-    background: var(--bg-page);
-    outline: none;
-    transition: all 0.2s;
-    -moz-appearance: textfield;
-}
-
-.score-input::-webkit-outer-spin-button,
-.score-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
+.results :deep(.pagination-wrapper) {
     margin: 0;
+    padding: 12px;
+    border-top: 1px solid var(--border);
 }
 
-.score-input:hover {
-    border-color: var(--border-strong);
-    background: var(--surface);
+.empty {
+    margin: 0;
+    padding: 40px 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 15px;
+    text-align: center;
 }
 
-.score-input:focus {
-    border-color: var(--primary);
-    background: var(--surface);
-    box-shadow: 0 0 0 2px rgba(71, 105, 150, 0.15);
+/* ---- 這份考卷 ---- */
+.exam {
+    position: sticky;
+    top: calc(var(--side-top) + 20px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: calc(100vh - var(--side-top) - 40px);
 }
 
-.col-actions {
+.fields {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+}
+
+.fields label {
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.fields label > input,
+.fields textarea {
+    margin-top: 4px;
+}
+
+.minutes {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-weight: 400;
 }
 
-/* Change Indicators */
-:deep(.table-row.row-added) {
-    background: var(--success-soft);
-    border-left: 3px solid var(--success);
+.minutes input {
+    width: 84px;
 }
 
-:deep(.table-row.row-added) .td-cell {
-    color: var(--success);
+.exam-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    min-height: 48px;
+    padding: 0 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 15px;
 }
 
-:deep(.table-row.row-added) .grip-cell {
-    color: var(--success);
+.exam-head .text-btn:first-of-type {
+    margin-left: auto;
 }
 
-:deep(.table-row.row-added:hover) {
-    background: var(--success-soft);
+h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 700;
 }
 
-:deep(.table-row.row-modified) {
-    background: var(--warning-soft);
-    border-left: 3px solid var(--warning);
+ol {
+    flex: 1;
+    min-height: 120px;
+    overflow-y: auto;
 }
 
-:deep(.table-row.row-modified) .td-cell {
-    color: var(--warning);
+ol li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 8px 10px 6px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
 }
 
-:deep(.table-row.row-modified) .grip-cell {
-    color: var(--warning);
+.grip {
+    padding: 8px 4px;
+    color: var(--text-secondary);
+    cursor: grab;
+    touch-action: none;
 }
 
-:deep(.table-row.row-modified:hover) {
-    background: var(--warning-soft);
+.number {
+    min-width: 20px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
-:deep(.table-row.row-removed) {
+ol .content {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+}
+
+ol .points {
+    flex-shrink: 0;
+    width: 60px;
+    min-height: 36px;
+    padding: 0 6px;
+    text-align: center;
+}
+
+.remove {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.remove:hover {
     background: var(--danger-soft);
-    border-left: 3px solid var(--danger);
-}
-
-:deep(.table-row.row-removed) .td-cell {
     color: var(--danger);
 }
 
-:deep(.table-row.row-removed) .grip-cell {
-    color: var(--danger);
-}
-
-:deep(.table-row.row-removed:hover) {
-    background: var(--danger-soft);
+.stats {
+    margin: 0;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 14px;
 }
 
 /* Leave Page Modal */
@@ -1556,108 +1075,58 @@ const getRowClass = (item) => {
     background: var(--surface-muted);
 }
 
-.btn-warning {
-    background: #D97706;
-    color: white;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-warning:hover {
-    background: #B45309;
-}
-
-.btn-danger {
-    background: var(--danger);
-    color: var(--on-primary);
-    border: none;
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-danger:hover {
-    background: #B91C1C;
-}
-
-.btn-sm {
-    padding: 6px 14px;
-    font-size: 13px;
-}
-
 @media (max-width: 900px) {
     .page-header {
         padding: 8px 16px;
     }
 
-    .page-header.has-changes .page-title,
-    .unsaved-sep,
-    .unsaved-icon {
+    h1 {
+        font-size: 17px;
+    }
+
+    /* 手機只留「還沒儲存」 */
+    .unsaved span {
         display: none;
     }
 
-    .unsaved-detail {
-        white-space: normal;
+    .head-btn {
+        padding: 0 12px;
     }
 
-    .content-area {
-        flex-direction: column;
-        gap: 16px;
-        padding: 16px;
+    .panes {
+        margin: 12px 16px 0;
     }
 
-    .left-panel {
-        width: 100%;
+    .panes button {
+        flex: 1;
+        min-height: 42px;
     }
 
-    /* 手機先看題目，統計不佔位置 */
-    .stats-card,
-    .desc-group {
-        display: none;
+    .columns {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px 16px;
     }
 
-    .form-body {
-        gap: 12px;
-        padding: 16px;
-    }
-
-    :deep(.pagination-wrapper) {
+    .exam {
         position: static;
+        max-height: none;
     }
 
-    :deep(.page-jumper),
-    :deep(.page-size-select) {
-        display: none;
+    .filters .segments {
+        flex: 1 1 100%;
     }
 
-    .search-box {
-        min-width: 0;
-    }
-
-    .tab-bar {
-        position: static;
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-
-    .tab-group {
+    .filters .segments button {
         flex: 1;
     }
 
-    .tab-item {
-        flex: 1;
-        justify-content: center;
-        min-height: 40px;
-        padding: 8px;
-        white-space: nowrap;
+    .search {
+        flex-basis: 100%;
+    }
+
+    .filters > select {
+        flex: 1 1 90px;
+        padding: 0 8px;
     }
 }
 </style>

@@ -78,23 +78,12 @@
                 </div>
 
                 <!-- Filter Grid: 2 rows x 2 cols -->
-                <div class="filter-grid" :class="{ compact: facets }">
+                <div class="filter-grid">
                     <div class="filter-row-2col">
                         <!-- 類科 -->
                         <div v-if="showCategoryFilter" class="filter-item">
                             <label class="filter-label">類科</label>
-                            <div v-if="facets" class="filter-select-box">
-                                <select v-model="localFilters.category" aria-label="類科" @change="emitUpdate">
-                                    <option value="">全部類科</option>
-                                    <option v-for="value in facets.categories" :key="value" :value="value">{{ value }}</option>
-                                </select>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" class="select-icon">
-                                    <path d="m6 9 6 6 6-6"></path>
-                                </svg>
-                            </div>
-                            <div v-else class="filter-input-box">
+                            <div class="filter-input-box">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                     stroke-linejoin="round" class="input-icon">
@@ -109,18 +98,7 @@
                         <!-- 科目 -->
                         <div v-if="showSubjectFilter" class="filter-item">
                             <label class="filter-label">科目</label>
-                            <div v-if="facets" class="filter-select-box">
-                                <select v-model="localFilters.subject" aria-label="科目" @change="emitUpdate">
-                                    <option value="">全部科目</option>
-                                    <option v-for="value in facets.subjects" :key="value" :value="value">{{ value }}</option>
-                                </select>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" class="select-icon">
-                                    <path d="m6 9 6 6 6-6"></path>
-                                </svg>
-                            </div>
-                            <div v-else class="filter-input-box">
+                            <div class="filter-input-box">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                     stroke-linejoin="round" class="input-icon">
@@ -144,22 +122,6 @@
                                     <option value="normal">普通</option>
                                     <option value="hard">困難</option>
                                     <option value="insane">地獄</option>
-                                </select>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" class="select-icon">
-                                    <path d="m6 9 6 6 6-6"></path>
-                                </svg>
-                            </div>
-                        </div>
-
-                        <!-- 年度 -->
-                        <div v-if="facets" class="filter-item">
-                            <label class="filter-label">年度</label>
-                            <div class="filter-select-box">
-                                <select v-model="localFilters.year" aria-label="年度" @change="emitUpdate">
-                                    <option value="">全部年度</option>
-                                    <option v-for="value in facets.years" :key="value" :value="value">{{ value }} 年</option>
                                 </select>
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -287,11 +249,6 @@ const props = defineProps({
         type: Array,
         default: () => []
     },
-    // { subjects, categories, years }：有給就用選單選，並多一個年度
-    facets: {
-        type: Object,
-        default: null
-    },
     loading: {
         type: Boolean,
         default: false
@@ -368,7 +325,6 @@ const defaultFilters = {
     category: '',
     subject: '',
     difficulty: '',
-    year: '',
     question_type: '',
     search: '',
     tags: [],
@@ -389,7 +345,6 @@ const activeChips = computed(() => {
     const f = localFilters.value
     if (f.category) chips.push(f.category)
     if (f.subject) chips.push(f.subject)
-    if (f.year) chips.push(`${f.year} 年`)
     if (f.difficulty) chips.push(difficultyMap[f.difficulty] || f.difficulty)
     if (f.question_type) chips.push(questionTypeMap[f.question_type] || f.question_type)
     if (f.search) chips.push(`"${f.search}"`)
@@ -614,24 +569,6 @@ onMounted(() => {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-}
-
-.search-input-flex {
-    min-width: 0;
-}
-
-/* 用選單的時候排成一列，題目才不會被擠到畫面外 */
-@media (min-width: 1100px) {
-    .filter-grid.compact {
-        display: grid;
-        grid-auto-columns: minmax(0, 1fr);
-        grid-auto-flow: column;
-        gap: 16px;
-    }
-
-    .filter-grid.compact .filter-row-2col {
-        display: contents;
-    }
 }
 
 .filter-item {
