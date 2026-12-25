@@ -129,13 +129,13 @@ export const useExamStore = defineStore('exam-v2', () => {
 
   const unsavedSummary = computed(() => {
     const parts = []
-    if (infoChanged.value) parts.push('考卷資訊已變更')
+    if (infoChanged.value) parts.push('改了考卷資訊')
     const c = questionChanges.value
     if (c.addedQuestions.length) parts.push(`新增 ${c.addedQuestions.length} 題`)
     if (c.removedQuestions.length) parts.push(`移除 ${c.removedQuestions.length} 題`)
-    if (c.orderChanged.length) parts.push(`${c.orderChanged.length} 題順序變更`)
-    if (c.scoreChanged.length) parts.push(`${c.scoreChanged.length} 題分數變更`)
-    return parts.join(' · ')
+    if (c.orderChanged.length) parts.push(`${c.orderChanged.length} 題換了順序`)
+    if (c.scoreChanged.length) parts.push(`${c.scoreChanged.length} 題改了分數`)
+    return parts.join('、')
   })
 
   // --- Actions: question manipulation ---

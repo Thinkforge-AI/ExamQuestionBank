@@ -16,41 +16,31 @@
       </button>
     </div>
 
-    <Teleport to="body">
-      <div v-if="dialog" class="exam-menu-overlay" @click.self="closeDialog" @keydown.esc="closeDialog">
-        <div ref="dialogEl" class="dialog" :class="{ wide: dialog === 'cover' }" :role="dialog === 'delete' ? 'alertdialog' : 'dialog'"
-          aria-modal="true" aria-labelledby="exam-menu-title" tabindex="-1">
-          <template v-if="dialog === 'delete'">
-            <h2 id="exam-menu-title">刪除這份考卷？</h2>
-            <p>「{{ exam.name }}」會永久刪除，沒寫完的進度也會一起清掉。題目本身還留在題庫。</p>
-            <p v-if="error" class="error" role="alert">{{ error }}</p>
-            <div class="actions">
-              <button type="button" @click="closeDialog">取消</button>
-              <button type="button" class="delete" :disabled="busy" @click="remove">{{ busy ? '刪除中…' : '刪除考卷' }}</button>
-            </div>
-          </template>
-          <template v-else>
-            <h2 id="exam-menu-title">換背景</h2>
-            <div class="covers" role="group" aria-label="背景圖片">
-              <button type="button" class="cover none" :class="{ on: !picked }" :aria-pressed="!picked" @click="picked = null">不放圖片</button>
-              <button v-for="(src, key, index) in COVERS" :key="key" type="button" class="cover" :class="{ on: picked === key }"
-                :aria-pressed="picked === key" :aria-label="`圖片 ${index + 1}`" @click="picked = key"><img :src="src" alt=""></button>
-              <button v-if="uploaded" type="button" class="cover" :class="{ on: picked === uploaded }" :aria-pressed="picked === uploaded"
-                aria-label="你上傳的圖片" @click="picked = uploaded"><img :src="uploaded" alt=""></button>
-              <label class="cover upload">
-                <i class="bi bi-upload" aria-hidden="true"></i>{{ uploaded ? '換一張' : '上傳圖片' }}
-                <input type="file" accept="image/*" @change="upload">
-              </label>
-            </div>
-            <p v-if="error" class="error" role="alert">{{ error }}</p>
-            <div class="actions">
-              <button type="button" @click="closeDialog">取消</button>
-              <button type="button" class="main" :disabled="busy" @click="saveCover">{{ busy ? '儲存中…' : '儲存' }}</button>
-            </div>
-          </template>
-        </div>
+    <AppDialog v-if="dialog === 'delete'" title="刪除這份考卷？" :error="error" alert @close="closeDialog">
+      <p>「{{ exam.name }}」會永久刪除，沒寫完的進度也會一起清掉。題目本身還留在題庫。</p>
+      <template #actions>
+        <button type="button" @click="closeDialog">取消</button>
+        <button type="button" class="danger" :disabled="busy" @click="remove">{{ busy ? '刪除中…' : '刪除考卷' }}</button>
+      </template>
+    </AppDialog>
+
+    <AppDialog v-else-if="dialog === 'cover'" title="換背景" :error="error" wide @close="closeDialog">
+      <div class="covers" role="group" aria-label="背景圖片">
+        <button type="button" class="cover none" :class="{ on: !picked }" :aria-pressed="!picked" @click="picked = null">不放圖片</button>
+        <button v-for="(src, key, index) in COVERS" :key="key" type="button" class="cover" :class="{ on: picked === key }"
+          :aria-pressed="picked === key" :aria-label="`圖片 ${index + 1}`" @click="picked = key"><img :src="src" alt=""></button>
+        <button v-if="uploaded" type="button" class="cover" :class="{ on: picked === uploaded }" :aria-pressed="picked === uploaded"
+          aria-label="你上傳的圖片" @click="picked = uploaded"><img :src="uploaded" alt=""></button>
+        <label class="cover upload">
+          <i class="bi bi-upload" aria-hidden="true"></i>{{ uploaded ? '換一張' : '上傳圖片' }}
+          <input type="file" accept="image/*" @change="upload">
+        </label>
       </div>
-    </Teleport>
+      <template #actions>
+        <button type="button" @click="closeDialog">取消</button>
+        <button type="button" class="main" :disabled="busy" @click="saveCover">{{ busy ? '儲存中…' : '儲存' }}</button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
@@ -58,6 +48,7 @@
 import { nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
+import AppDialog from '@/components/common/AppDialog.vue'
 import examService from '@/services/examService'
 import { clearAttempt } from '@/lib/examAttemptStorage'
 import { COVERS, fileToCover, isUpload } from '@/lib/examCover'
@@ -97,20 +88,17 @@ const move = (step) => {
 
 // ---- 換背景和刪除 ---------------------------------------------------------
 const dialog = ref('') // cover 或 delete
-const dialogEl = ref(null)
 const busy = ref(false)
 const error = ref('')
 const picked = ref(null)
 const uploaded = ref('')
 
-const openDialog = async (name) => {
+const openDialog = (name) => {
   open.value = false
   error.value = ''
   picked.value = props.cover
   uploaded.value = isUpload(props.cover) ? props.cover : ''
   dialog.value = name
-  await nextTick()
-  dialogEl.value.focus()
 }
 const closeDialog = () => {
   if (busy.value) return
@@ -237,52 +225,6 @@ const remove = async () => {
   background: var(--danger-soft);
 }
 
-.exam-menu-overlay {
-  position: fixed;
-  z-index: 1000;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: var(--overlay);
-}
-
-.dialog {
-  overflow-y: auto;
-  width: 100%;
-  max-width: 440px;
-  max-height: calc(100vh - 32px);
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  outline: 0;
-  background: var(--surface-raised, var(--surface));
-  color: var(--text-primary);
-}
-
-.dialog.wide {
-  max-width: 640px;
-}
-
-.dialog h2 {
-  margin: 0 0 14px;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.dialog p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1.7;
-}
-
-.dialog .error {
-  margin-top: 12px;
-  color: var(--danger);
-}
-
 .covers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -335,48 +277,7 @@ const remove = async () => {
   cursor: pointer;
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 22px;
-}
-
-.actions button {
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.actions .main {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.actions .delete {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: var(--on-primary);
-}
-
-.actions button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 @media (max-width: 640px) {
-  .dialog {
-    padding: 20px;
-  }
-
   .covers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

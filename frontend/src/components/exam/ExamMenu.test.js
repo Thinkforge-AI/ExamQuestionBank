@@ -10,7 +10,7 @@ vi.mock('@/services/examService', () => ({ default: { deleteExam: vi.fn(), setCo
 describe('ExamMenu', () => {
   let wrapper
   const item = (text) => wrapper.findAll('[role="menuitem"]').find((b) => b.text() === text)
-  const inDialog = (text) => [...document.querySelectorAll('.dialog button')].find((b) => b.textContent.trim() === text)
+  const inDialog = (text) => [...document.querySelectorAll('.app-dialog button')].find((b) => b.textContent.trim() === text)
   const choose = async (text) => {
     await wrapper.find('.trigger').trigger('click')
     await item(text).trigger('click')
@@ -31,13 +31,13 @@ describe('ExamMenu', () => {
 
   it('deletes only after confirming, and stays open when it fails', async () => {
     await choose('刪除')
-    expect(document.querySelector('.dialog').textContent).toContain('我的考卷')
+    expect(document.querySelector('.app-dialog').textContent).toContain('我的考卷')
     expect(examService.deleteExam).not.toHaveBeenCalled()
 
     examService.deleteExam.mockRejectedValueOnce(new Error('offline'))
     inDialog('刪除考卷').click()
     await flushPromises()
-    expect(document.querySelector('.dialog').textContent).toContain('刪除失敗')
+    expect(document.querySelector('.app-dialog').textContent).toContain('刪除失敗')
     expect(wrapper.emitted('deleted')).toBeUndefined()
 
     examService.deleteExam.mockResolvedValueOnce()
@@ -45,7 +45,7 @@ describe('ExamMenu', () => {
     await flushPromises()
     expect(examService.deleteExam).toHaveBeenLastCalledWith(7)
     expect(wrapper.emitted('deleted')).toHaveLength(1)
-    expect(document.querySelector('.dialog')).toBeNull()
+    expect(document.querySelector('.app-dialog')).toBeNull()
   })
 
   it('changes the cover, or takes it off', async () => {

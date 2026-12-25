@@ -94,43 +94,14 @@
             @close="showBatchScore = false" @applied="handleBatchScoreApplied" />
     </Teleport>
 
-    <!-- Leave Page Modal -->
-    <Teleport to="body">
-        <div v-if="showLeaveModal" class="modal-overlay" @click.self="cancelLeave">
-            <div class="modal-card">
-                <!-- Header -->
-                <div class="modal-header">
-                    <div class="modal-icon">⚠</div>
-                    <h3 class="modal-title">離開頁面？</h3>
-                    <p class="modal-desc">您有未儲存的變更，離開後將會遺失。</p>
-                </div>
-                <!-- Body -->
-                <div class="modal-body">
-                    <div class="modal-summary">
-                        <span class="summary-title">未儲存的變更：</span>
-                        <div v-if="questionChanges.addedQuestions.length" class="summary-row">
-                            <span class="summary-dot added"></span>
-                            新增 {{ questionChanges.addedQuestions.length }} 題
-                        </div>
-                        <div v-if="questionChanges.removedQuestions.length" class="summary-row">
-                            <span class="summary-dot removed"></span>
-                            移除 {{ questionChanges.removedQuestions.length }} 題
-                        </div>
-                        <div v-if="questionChanges.orderChanged.length" class="summary-row">
-                            <span class="summary-dot modified"></span>
-                            {{ questionChanges.orderChanged.length }} 題順序變更
-                        </div>
-                    </div>
-                </div>
-                <!-- Footer -->
-                <div class="modal-footer">
-                    <button class="modal-btn-save" @click="saveAndLeave">儲存並離開</button>
-                    <button class="modal-btn-discard" @click="discardAndLeave">不儲存，直接離開</button>
-                    <button class="modal-btn-cancel" @click="cancelLeave">取消</button>
-                </div>
-            </div>
-        </div>
-    </Teleport>
+    <AppDialog v-if="showLeaveModal" title="要先儲存再離開嗎？" alert @close="cancelLeave">
+        <p>還沒儲存：{{ unsavedSummary }}。</p>
+        <template #actions>
+            <button type="button" class="quiet" @click="discardAndLeave">不儲存</button>
+            <button type="button" @click="cancelLeave">取消</button>
+            <button type="button" class="main" @click="saveAndLeave">儲存並離開</button>
+        </template>
+    </AppDialog>
 </template>
 
 <script setup>
@@ -142,6 +113,7 @@ import VueDraggable from 'vuedraggable'
 
 import { questionApi } from '@/api/test/question'
 import { useExamStore } from '@/stores/test/exam'
+import AppDialog from '@/components/common/AppDialog.vue'
 import BatchScoreEditor from '@/components/BatchScoreEditor.vue'
 import QuestionPreviewModal from '@/components/QuestionPreviewModal.vue'
 import QuestionPicker from '@/components/practice/QuestionPicker.vue'
@@ -151,7 +123,7 @@ const DIFFICULTIES = { easy: '簡單', normal: '普通', hard: '困難', insane:
 const route = useRoute()
 const router = useRouter()
 const examStore = useExamStore()
-const { examInfo, examQuestions, hasChanges, questionChanges, unsavedSummary } = storeToRefs(examStore)
+const { examInfo, examQuestions, hasChanges, unsavedSummary } = storeToRefs(examStore)
 
 // 管理員的考卷和使用者的自訂考卷共用這一頁：管理員多了分數、標籤和統計，自訂考卷只有名稱、時間和題目
 const isCustom = computed(() => !route.path.startsWith('/admin'))
@@ -675,165 +647,6 @@ ol .points {
     border-top: 1px solid var(--border);
     color: var(--text-secondary);
     font-size: 14px;
-}
-
-/* Leave Page Modal */
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: #1E293BB3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-.modal-card {
-    background: var(--surface);
-    border-radius: 16px;
-    width: 440px;
-    max-width: 90vw;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
-}
-
-.modal-header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 28px 28px 0;
-    text-align: center;
-}
-
-.modal-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 28px;
-    background: var(--warning-soft);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    margin-bottom: 8px;
-}
-
-.modal-title {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.modal-desc {
-    margin: 0;
-    font-size: 14px;
-    color: var(--text-secondary);
-}
-
-.modal-body {
-    padding: 20px 28px;
-}
-
-.modal-summary {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    background: var(--bg-page);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-}
-
-.summary-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-secondary);
-}
-
-.summary-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--text-secondary);
-}
-
-.summary-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.summary-dot.added {
-    background: var(--success);
-}
-
-.summary-dot.removed {
-    background: var(--danger);
-}
-
-.summary-dot.modified {
-    background: var(--warning);
-}
-
-.modal-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 28px 28px;
-}
-
-.modal-btn-save {
-    width: 100%;
-    padding: 12px;
-    border-radius: 10px;
-    border: none;
-    background: var(--primary);
-    color: var(--on-primary);
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.modal-btn-save:hover {
-    background: var(--primary-hover);
-}
-
-.modal-btn-discard {
-    width: 100%;
-    padding: 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-secondary);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.modal-btn-discard:hover {
-    background: var(--bg-page);
-}
-
-.modal-btn-cancel {
-    width: 100%;
-    padding: 12px;
-    border-radius: 10px;
-    border: none;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.modal-btn-cancel:hover {
-    background: var(--surface-muted);
 }
 
 @media (max-width: 900px) {
