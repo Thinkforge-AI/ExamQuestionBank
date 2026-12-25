@@ -1,18 +1,17 @@
 <template>
     <div class="exam-editor">
         <header class="page-header">
+            <RouterLink class="back" :to="isCustom ? '/practice' : '/admin/exams'" :aria-label="isCustom ? '回到練習頁' : '回到考卷管理'"
+                :title="isCustom ? '回到練習頁' : '回到考卷管理'"><i class="bi bi-arrow-left" aria-hidden="true"></i></RouterLink>
             <div class="head-text">
                 <h1>{{ examInfo?.id ? '編輯考卷' : '新增考卷' }}</h1>
                 <p v-if="hasChanges" class="unsaved" aria-live="polite">還沒儲存<span>：{{ unsavedSummary }}</span></p>
                 <p v-else-if="saved" class="unsaved" role="status">已儲存</p>
             </div>
             <button v-if="hasChanges" type="button" class="head-btn" :disabled="isSaving" @click="examStore.discardChanges()">捨棄</button>
-            <button v-if="hasChanges" type="button" class="head-btn" :class="{ main: !isCustom || examInfo.id }" :disabled="isSaving" @click="handleSave()">
+            <button type="button" class="head-btn main" :disabled="isSaving || !hasChanges" @click="handleSave()">
                 {{ isSaving ? '儲存中…' : '儲存' }}
             </button>
-            <!-- 新考卷可以存完直接寫；改舊的考卷先存好，沒有要存的才顯示作答 -->
-            <button v-if="isCustom && examQuestions.length && !(examInfo.id && hasChanges)" type="button" class="head-btn" :class="{ main: !examInfo.id }"
-                :disabled="isSaving" @click="saveAndStart">{{ hasChanges ? '儲存並作答' : '開始作答' }}</button>
         </header>
 
         <!-- 手機放不下兩欄，用分頁切換 -->
@@ -154,7 +153,7 @@ const router = useRouter()
 const examStore = useExamStore()
 const { examInfo, examQuestions, hasChanges, questionChanges, unsavedSummary } = storeToRefs(examStore)
 
-// 管理員的考卷和使用者的自訂考卷共用這一頁：管理員多了分數、標籤和統計，自訂考卷多了直接作答
+// 管理員的考卷和使用者的自訂考卷共用這一頁：管理員多了分數、標籤和統計，自訂考卷只有名稱、時間和題目
 const isCustom = computed(() => !route.path.startsWith('/admin'))
 const narrow = useMediaQuery('(max-width: 900px)')
 const pane = ref('search')
@@ -276,10 +275,6 @@ const handleSave = async ({ redirect = true } = {}) => {
     }
 }
 
-const saveAndStart = async () => {
-    if (await handleSave()) router.push(`/exams/${examInfo.value.id}/preview`)
-}
-
 // --- Leave Page Guard ---
 const showLeaveModal = ref(false)
 let resolveLeaveGuard = null
@@ -338,6 +333,21 @@ const beforeUnloadHandler = (e) => {
     padding: 8px 24px;
     border-bottom: 1px solid var(--border);
     background: var(--surface);
+}
+
+.back {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 18px;
+}
+
+.back:hover {
+    background: var(--primary-soft);
 }
 
 .head-text {
