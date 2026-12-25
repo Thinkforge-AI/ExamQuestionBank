@@ -97,8 +97,8 @@
             <div class="feature-icon pink">
               <i class="bi bi-stars"></i>
             </div>
-            <h3>申論題解析</h3>
-            <p>貼上申論題，請 AI 分析爭點和作答方向</p>
+            <h3>申論題閱卷</h3>
+            <p>寫完請 AI 逐小題給分，指出沒寫到的重點，也能先看解析</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon yellow">

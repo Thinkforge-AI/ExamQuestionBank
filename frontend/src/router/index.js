@@ -59,6 +59,7 @@ const router = createRouter({
     },
     // 問 AI 已經拿掉，舊連結轉到練習模式
     { path: '/ai-chat', redirect: '/practice' },
+    // 導航欄已經拿掉，舊連結和以前的紀錄還看得到
     {
       path: '/essay-analysis',
       name: 'EssayAnalysis',

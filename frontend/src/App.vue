@@ -15,7 +15,6 @@ const tabs = [
   { name: '快閃卡', path: '/flashcard', key: 'flashcard', icon: 'bi-card-text' },
   { name: '筆記', path: '/notes', key: 'notes', icon: 'bi-journal-bookmark' },
   { name: '我的考卷', path: '/user-exam', key: 'user-exam', icon: 'bi-journal-text' },
-  { name: 'AI 申論解析', path: '/essay-analysis', key: 'essay-analysis', icon: 'bi-robot' },
   { name: '學習追蹤', path: '/analytics', key: 'analytics', icon: 'bi-graph-up' },
   { name: '題庫管理', path: '/admin', key: 'admin', adminOnly: true, icon: 'bi-gear' }
 ]

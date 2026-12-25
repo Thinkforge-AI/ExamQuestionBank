@@ -24,8 +24,15 @@
         </nav>
       </header>
 
+      <!-- 電腦上題目一直在左邊；手機放不下，題目也變成一個分頁 -->
       <div class="columns">
-        <section class="question" aria-label="題目">
+        <div ref="tabsRef" class="tabs" role="tablist" aria-label="內容">
+          <button v-for="tab in tabs" :id="`tab-${tab.key}`" :key="tab.key" type="button" role="tab"
+            :aria-selected="view === tab.key" aria-controls="essay-panel" :class="{ on: view === tab.key }"
+            @click="show(tab.key)">{{ tab.label }}</button>
+        </div>
+
+        <section v-if="!narrow || view === 'question'" class="question" aria-label="題目">
           <p class="body">{{ current.body }}</p>
           <details v-if="current.reference">
             <summary>參考條文</summary>
@@ -33,34 +40,42 @@
           </details>
         </section>
 
-        <section class="answer" aria-label="作答">
-          <div class="paper">
-            <textarea :key="current.id" v-model="current.text" aria-label="你的作答" :placeholder="PLACEHOLDER"
-              :maxlength="MAX_LENGTH" :disabled="current.grading" @input="onInput(current)"></textarea>
-            <footer>
-              <span class="count">{{ countWords(current.text) }} 字</span>
-              <span class="saved" :class="{ failed: current.saveState === 'failed' }" role="status">{{ SAVE_TEXT[current.saveState] }}</span>
-              <button type="button" class="grade" :disabled="!!blocked || current.grading" @click="grade(current)">
-                {{ current.grading ? '閱卷中…' : 'AI 閱卷' }}
-              </button>
-            </footer>
-          </div>
-          <p v-if="current.grading" class="hint" role="status">通常要等半分鐘到一分鐘。可以先寫別題，回來就會看到結果。</p>
-          <p v-else-if="current.error" class="hint error" role="alert">{{ current.error }}</p>
-          <p v-else-if="blocked && current.text" class="hint">{{ blocked }}</p>
+        <div v-if="view !== 'question'" id="essay-panel" class="panel" role="tabpanel" :aria-labelledby="`tab-${view}`">
+          <template v-if="view === 'answer'">
+            <div class="paper">
+              <textarea :key="current.id" v-model="current.text" aria-label="你的作答" :placeholder="PLACEHOLDER"
+                :maxlength="MAX_LENGTH" :disabled="current.grading" @input="onInput(current)"></textarea>
+              <footer>
+                <span class="count">{{ countWords(current.text) }} 字</span>
+                <span class="saved" :class="{ failed: current.saveState === 'failed' }" role="status">{{ SAVE_TEXT[current.saveState] }}</span>
+                <button type="button" class="grade" :disabled="!!blocked || current.grading" @click="grade(current)">
+                  {{ current.grading ? '閱卷中…' : 'AI 閱卷' }}
+                </button>
+              </footer>
+            </div>
+            <p v-if="current.grading" class="hint" role="status">通常要等半分鐘到一分鐘。可以先寫別題，回來就會看到結果。</p>
+            <p v-else-if="current.error" class="hint error" role="alert">{{ current.error }}</p>
+            <p v-else-if="blocked && current.text" class="hint">{{ blocked }}</p>
+          </template>
 
-          <EssayGrade v-if="shownGrade" :key="shownGrade.id" ref="gradeRef" :grade="shownGrade"
-            :changed="shownGrade.answer !== current.text.trim()">
-            <label v-if="current.grades.length > 1" class="history">
-              閱卷紀錄
-              <select v-model="current.shown">
-                <option v-for="(item, index) in current.grades" :key="item.id" :value="index">
-                  {{ formatTime(item.created_at) }}，{{ Number(item.score) }} 分
-                </option>
-              </select>
-            </label>
-          </EssayGrade>
-        </section>
+          <template v-else-if="view === 'result'">
+            <EssayGrade v-if="shownGrade" :key="shownGrade.id" :grade="shownGrade"
+              :changed="shownGrade.answer !== current.text.trim()">
+              <label v-if="current.grades.length > 1" class="history">
+                閱卷紀錄
+                <select v-model="current.shown">
+                  <option v-for="(item, index) in current.grades" :key="item.id" :value="index">
+                    {{ formatTime(item.created_at) }}，{{ Number(item.score) }} 分
+                  </option>
+                </select>
+              </label>
+            </EssayGrade>
+            <p v-else class="empty">{{ current.grading ? '閱卷中，通常要等半分鐘到一分鐘。' : '還沒有閱卷結果。寫完按「AI 閱卷」，結果會顯示在這裡。' }}</p>
+          </template>
+
+          <EssayExplanation v-else :explanation="current.explanation" :loading="current.explaining"
+            :error="current.explainError" @request="explain(current)" />
+        </div>
       </div>
     </template>
   </div>
@@ -69,6 +84,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
+import EssayExplanation from '@/components/practice/EssayExplanation.vue'
 import EssayGrade from '@/components/practice/EssayGrade.vue'
 import essayService from '@/services/essayService'
 import { countWords, splitReference } from '@/lib/essay'
@@ -88,10 +105,28 @@ const loading = ref(true)
 const loadError = ref('')
 const examName = ref('')
 const items = ref([])
-const gradeRef = ref(null)
+const tabsRef = ref(null)
 const name = computed(() => parseExamName(examName.value))
 const current = computed(() => items.value.find((item) => item.id === Number(route.params.id)) || items.value[0])
 const shownGrade = computed(() => current.value.grades[current.value.shown])
+
+// ---- 分頁，每題記住自己停在哪一頁 -----------------------------------------
+const narrow = useMediaQuery('(max-width: 900px)')
+const view = computed(() => (!narrow.value && current.value.tab === 'question' ? 'answer' : current.value.tab))
+const tabs = computed(() => [
+  ...(narrow.value ? [{ key: 'question', label: '題目' }] : []),
+  { key: 'answer', label: '作答' },
+  { key: 'result', label: '閱卷結果' },
+  { key: 'explanation', label: '解析' }
+])
+
+const show = async (tab) => {
+  current.value.tab = tab
+  await nextTick()
+  // 往下捲過之後換頁，要回到新一頁的開頭
+  const past = tabsRef.value.parentElement.getBoundingClientRect().top - parseInt(getComputedStyle(tabsRef.value).top)
+  if (past < 0) window.scrollBy(0, past)
+}
 
 // 不能送出的原因；同一份內容不用再改一次
 const blocked = computed(() => {
@@ -156,12 +191,24 @@ const grade = async (item) => {
     if (item.text !== item.savedText) await save(item)
     item.grades.unshift(await essayService.grade(item.id, item.text.trim()))
     item.shown = 0
-    await nextTick()
-    if (item === current.value) gradeRef.value?.$el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (item === current.value) await show('result')
+    else item.tab = 'result'
   } catch (error) {
     item.error = error.message
   } finally {
     item.grading = false
+  }
+}
+
+const explain = async (item) => {
+  item.explaining = true
+  item.explainError = ''
+  try {
+    item.explanation = await essayService.explain(item.id)
+  } catch (error) {
+    item.explainError = error.message
+  } finally {
+    item.explaining = false
   }
 }
 
@@ -190,6 +237,10 @@ onMounted(async () => {
         saving: false,
         grades: paper.grades.filter((item) => item.question_id === question.id),
         shown: 0,
+        tab: 'question',
+        explanation: paper.explanations.find((item) => item.question_id === question.id) || null,
+        explaining: false,
+        explainError: '',
         grading: false,
         error: ''
       }
@@ -311,11 +362,59 @@ nav a.on {
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   align-items: start;
-  gap: 24px;
+  gap: 12px 24px;
+}
+
+.tabs {
+  position: sticky;
+  z-index: 1;
+  top: var(--header-height, 64px);
+  display: flex;
+  grid-area: 1 / 2;
+  gap: 4px;
+  margin: -8px 0;
+  padding: 8px 0;
+  background: var(--bg-page);
+}
+
+.tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button:hover,
+.tabs button.on {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.panel {
+  grid-area: 2 / 2;
+  min-width: 0;
+}
+
+.empty {
+  margin: 0;
+  padding: 72px 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 16px;
+  text-align: center;
 }
 
 .question {
+  grid-area: 1 / 1 / 3 / 2;
   position: sticky;
   top: calc(var(--header-height, 64px) + 16px);
   overflow-y: auto;
@@ -367,7 +466,7 @@ details .body {
 textarea {
   display: block;
   width: 100%;
-  height: max(360px, calc(100vh - 300px));
+  height: max(360px, calc(100vh - 340px));
   padding: 24px;
   border: 0;
   outline: 0;
@@ -456,7 +555,16 @@ textarea::placeholder {
 
   .columns {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+  }
+
+  .tabs,
+  .panel,
+  .question {
+    grid-column: 1;
+  }
+
+  .question {
+    grid-row: 2;
   }
 
   .question {
@@ -480,6 +588,11 @@ textarea::placeholder {
   nav a {
     flex: 1;
     padding: 4px 10px;
+  }
+
+  .tabs button {
+    flex: 1;
+    padding: 0 4px;
   }
 }
 </style>

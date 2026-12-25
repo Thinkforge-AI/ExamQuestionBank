@@ -9,6 +9,14 @@ const read = async (query) => {
   return data
 }
 
+const callAI = async (body, fallback) => {
+  const { data, error } = await supabase.functions.invoke('essay-grade', { body })
+  if (!error) return data
+  // 功能自己的說明（例如超過次數）在回應內容裡
+  const detail = await error.context?.json?.().catch(() => null)
+  throw new Error(detail?.error || fallback)
+}
+
 const essayService = {
   // 練習頁要列的申論考卷，帶著寫到哪裡和 AI 給的分數
   async getPapers() {
@@ -30,12 +38,13 @@ const essayService = {
       .map((question) => ({ ...question, ...parseEssaySource(question.source) }))
       .sort((a, b) => a.number - b.number)
     const ids = questions.map((question) => question.id)
-    const [answers, grades] = await Promise.all([
+    const [answers, grades, explanations] = await Promise.all([
       read(supabase.from('essay_answer').select('question_id, content').in('question_id', ids)),
       read(supabase.from('essay_grade').select(GRADE_COLUMNS).in('question_id', ids).not('score', 'is', null)
-        .order('created_at', { ascending: false }))
+        .order('created_at', { ascending: false })),
+      read(supabase.from('essay_explanation').select('question_id, content, laws').in('question_id', ids).not('content', 'is', null))
     ])
-    return { exam, questions, answers, grades }
+    return { exam, questions, answers, grades, explanations }
   },
 
   async saveAnswer(questionId, content) {
@@ -44,13 +53,10 @@ const essayService = {
     if (error) throw new Error(error.message)
   },
 
-  async grade(questionId, answer) {
-    const { data, error } = await supabase.functions.invoke('essay-grade', { body: { question_id: questionId, answer } })
-    if (!error) return data
-    // 閱卷功能自己的說明（例如超過次數）在回應內容裡
-    const detail = await error.context?.json?.().catch(() => null)
-    throw new Error(detail?.error || '閱卷沒有完成，請再試一次')
-  }
+  grade: (questionId, answer) => callAI({ question_id: questionId, answer }, '閱卷沒有完成，請再試一次'),
+
+  // 還沒有人看過的題目會當場寫一份，之後大家共用
+  explain: (questionId) => callAI({ action: 'explain', question_id: questionId }, '解析沒有產生成功，請再試一次')
 }
 
 export default essayService

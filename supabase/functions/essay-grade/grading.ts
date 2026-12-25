@@ -79,16 +79,43 @@ export const toLawRefs = (raw: string) => {
   return [...refs.values()].slice(0, MAX_LAWS)
 }
 
+const lawText = (laws: Law[]) =>
+  laws.length ? `<laws>\n${laws.map(({ law, article, content }) => `${law}${article}\n${content}`).join('\n\n')}\n</laws>\n\n` : ''
+
 // ---- 評分 -----------------------------------------------------------------
 export const buildMessages = (question: Question, answer: string, laws: Law[] = [], missing: { law: string; article: string }[] = []) => [
   { role: 'system', content: COMMON + (isComposition(question) ? ESSAY : LAW) },
   {
     role: 'user',
     content: `科目：${question.subject || '未註明'}\n各小題配分（依序）：${partPoints(question.content).join('、')} 分\n\n` +
-      (laws.length ? `<laws>\n${laws.map(({ law, article, content }) => `${law}${article}\n${content}`).join('\n\n')}\n</laws>\n\n` : '') +
+      lawText(laws) +
       (missing.length ? `<unverified>${missing.map(({ law, article }) => law + article).join('、')}</unverified>\n\n` : '') +
       paper(question, answer)
   }
+]
+
+// ---- 解析 -----------------------------------------------------------------
+const EXPLAIN_LAW = `依序寫這幾個段落，用 ## 當標題：
+## 爭點：條列每個小題在考什麼。
+## 怎麼答：每個小題用 ### 標出編號和配分，寫出作答的順序、要引用的條文、不同見解和建議採的立場，以及怎麼把題目事實套進要件。
+## 容易漏掉的地方：二到四點。`
+
+const EXPLAIN_ESSAY = `依序寫這幾個段落，用 ## 當標題：
+## 題目要什麼：條列題目的每項要求。
+## 怎麼寫：立意、可以用的取材方向和段落安排。
+## 容易扣分的地方：二到四點。`
+
+export const buildExplainMessages = (question: Question, laws: Law[] = []) => [
+  {
+    role: 'system',
+    content: `你是臺灣國家考試的申論題老師，要解析一題給準備作答的考生看。${isComposition(question) ? EXPLAIN_ESSAY : EXPLAIN_LAW}
+
+規則：
+- 全部使用繁體中文，用 Markdown，不用表格，總長約 800 到 1,500 字，直接講重點，不要開場白。
+- <laws> 是從法規資料庫查到的現行條文。說明條文內容時以題目附的參考條文為先，其次是 <laws>，不要憑記憶改寫。題目的事實如果適用舊法，就依題目當時的法律。
+- 不要編造判決字號、釋字號次或學者姓名，不確定就說明概念即可。`
+  },
+  { role: 'user', content: lawText(laws) + `<question>\n${question.content}\n</question>` }
 ]
 
 const text = { type: 'string' }
