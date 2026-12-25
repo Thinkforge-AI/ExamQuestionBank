@@ -24,6 +24,7 @@
 import { computed } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { boldToHtml } from '@/lib/essay'
 import LawTexts from './LawTexts.vue'
 
 const props = defineProps({
@@ -33,7 +34,7 @@ const props = defineProps({
 })
 defineEmits(['request'])
 
-const html = computed(() => DOMPurify.sanitize(marked.parse(props.explanation?.content || '')))
+const html = computed(() => DOMPurify.sanitize(marked.parse(boldToHtml(props.explanation?.content || ''))))
 </script>
 
 <style scoped>

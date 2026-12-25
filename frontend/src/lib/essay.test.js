@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { countWords, groupPapers, parseEssaySource, splitReference } from './essay'
+import { marked } from 'marked'
+import { boldToHtml, countWords, groupPapers, parseEssaySource, splitReference } from './essay'
 import { buildMessages, partPoints, toGrade, toLawRefs } from '../../../supabase/functions/essay-grade/grading.ts'
 
 const LAW = '115年 司法官、律師第二試-刑法與刑事訴訟法'
 const Q = [2, 1].map((number) => ({ id: number, source: `${LAW} 第${number}題（100分）` }))
 
 describe('申論題', () => {
+  it('標點後面緊接中文字的粗體也會顯示', () => {
+    expect(marked.parse(boldToHtml('**第一小題：**地價稅\n- **重點**與**結論：**合法'))).not.toContain('**')
+    expect(boldToHtml('2 ** 3 ** 4')).toBe('2 ** 3 ** 4')
+  })
+
   it('從 source 拆出考卷、題號和配分', () => {
     expect(parseEssaySource(Q[0].source)).toEqual({ exam: LAW, number: 2, points: 100 })
     expect(parseEssaySource(null)).toBeNull()

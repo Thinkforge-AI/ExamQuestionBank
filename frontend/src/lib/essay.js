@@ -10,6 +10,9 @@ export const splitReference = (content = '') => {
   return at < 0 ? { body: content, reference: '' } : { body: content.slice(0, at), reference: content.slice(at).trim().replace(/^.*\n/, '') }
 }
 
+// Markdown 認不出「**重點：**接著的字」這種粗體，因為結尾的 ** 夾在標點和中文字中間，所以先換成標籤
+export const boldToHtml = (text = '') => text.replace(/\*\*(\S(?:[^*\n]*[^\s*])?)\*\*/g, '<strong>$1</strong>')
+
 // 字數不算空白和換行
 export const countWords = (text = '') => text.replace(/\s/g, '').length
 
